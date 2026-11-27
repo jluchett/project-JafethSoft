@@ -1,1 +1,77 @@
+# Sistema legado (solo lectura local, excluido del repositorio)
 /legacy-vbnet
+
+# Secretos y configuracion local (PROHIBIDO versionar en Git)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+application-local.yml
+application-local.yaml
+application-local.properties
+
+# Backend Java / Maven
+backend/target/
+target/
+*.class
+*.jar
+*.war
+*.ear
+!backend/.mvn/wrapper/maven-wrapper.jar
+hs_err_pid*
+replay_pid*
+
+# Frontend Node / Vite / TypeScript
+frontend/node_modules/
+node_modules/
+frontend/dist/
+dist/
+dist-ssr/
+coverage/
+.vite/
+*.local
+*.tsbuildinfo
+
+# Reportes compilados y salidas temporales PDF
+reports/output/
+reports/compiled/
+*.jasper
+*.jrprint
+*.pdf
+
+# Bases de datos temporales / backups locales
+*.dump
+*.backup
+*.bak
+*.mdb
+*.ldb
+*.accdb
+
+# Logs y temporales
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.tmp
+*.temp
+tmp/
+scratch/
+
+# IDEs y Sistemas Operativos
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db
+Desktop.ini
