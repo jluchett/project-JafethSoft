@@ -2,7 +2,7 @@
 
 **Coordinador:** Arquitecto Principal (`migration-architect`)  
 **Última actualización:** 2026-11-27  
-**Estado global de la Ola 1:** **PLANIFICACIÓN COMPLETADA (`PLAN-01`) — ESPERANDO APROBACIÓN PARA INICIAR ETAPA 0 (GATE TÉCNICO)**
+**Estado global de la Ola 1:** **ETAPA `E0` (GATE TÉCNICO) CERRADA Y APROBADA (`DEC-GATE-01: B`, `02: A`, `03: A`, `04: A`) — LISTA PARA AUTORIZACIÓN DE ETAPA `E1`**
 
 ---
 
@@ -10,9 +10,9 @@
 
 | Etapa | Nombre | Agentes Responsables | Estado | Avance | Evidencia / Cierre |
 |---|---|---|---|---:|---|
-| **PLAN** | Planificación detallada Ola 1 | `migration-architect` | **Completada (en revisión)** | 100% | Documentos en `documentation/implementation/` |
-| **E0** | Higiene Git y Gate Técnico (Pre-Código) | `migration-architect`, `devops`, `database-specialist`, `backend-java`, `frontend-uiux`, `reports-specialist`, `qa-security` | **Pendiente** | 0% | Pendiente aprobación para iniciar |
-| **E1** | Entorno Local y Cimiento PostgreSQL + Flyway | `devops`, `database-specialist`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E0` |
+| **PLAN** | Planificación detallada Ola 1 | `migration-architect` | **Aprobada** | 100% | Commit `d6041cd` |
+| **E0** | Higiene Git y Gate Técnico (Pre-Código) | `migration-architect`, `database-specialist`, `reports-specialist`, `qa-security` | **Completada y Aprobada** | 100% | Commits `2765de0`, `d6041cd`, `7b050e9` + commit de cierre `E0` (`ADR-010`, `ADR-011`, contratos aprobados) |
+| **E1** | Entorno Local y Cimiento PostgreSQL + Flyway | `devops`, `database-specialist`, `qa-security` | **Pendiente de autorización** | 0% | Desbloqueada tras cierre de `E0` |
 | **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E1` |
 | **E3** | Módulo `auth` (Login, Sesión, Fuerza Bruta, RBAC) | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E2` |
 | **E4** | Módulo `treasury` (Backend Caja Menor / Egresos) | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E3` |
@@ -25,45 +25,58 @@
 
 ## 2. Bitácora Detallada de Tareas Ejecutadas
 
-> Cada tarea registra obligatoriamente: Identificador, Objetivo, Archivos creados/modificados, Agente responsable, Decisiones tomadas, Pruebas ejecutadas, Resultado, Pendientes/riesgos y Commit asociado.
-
 ### Tarea `PLAN-01` — Planificación Integral de la Ola 1 (Piloto)
 - **Identificador:** `PLAN-01`
-- **Objetivo:** Auditar estado actual del repositorio/entorno y elaborar el plan detallado de implementación de la Ola 1, el Gate técnico, la estrategia de pruebas y los registros de control sin escribir código ni instalar dependencias.
+- **Objetivo:** Auditar estado del repositorio/entorno y elaborar el plan de Ola 1, Gate técnico, estrategia QA y registros sin escribir código.
 - **Agente responsable:** `migration-architect`
-- **Archivos creados:**
-  - `documentation/implementation/implementation-plan.md`
-  - `documentation/implementation/phase-2-technical-gate.md`
-  - `documentation/implementation/progress.md`
-  - `documentation/implementation/testing-strategy.md`
-  - `documentation/implementation/decisions-log.md`
-- **Archivos modificados:** Ninguno (`legacy-vbnet/` y `jafeth.mdb` intactos; 0 archivos de código generados).
-- **Decisiones tomadas:**
-  - Dividir la Ola 1 en 9 hitos ordenados (`E0` a `E8`) con propiedad exclusiva de carpetas por agente.
-  - Identificar la dependencia crítica entre Ola 3 y Ola 4 (base de `movimientos_inventario` requerida antes de anulación de facturas en Ola 3).
-  - Incorporar al Gate Técnico los hallazgos locales: Docker no encontrado, PostgreSQL `16.3` nativo instalado, Node `v26.13.0`, política PowerShell `npm.ps1` y `.gitignore` incompleto.
-- **Pruebas / Verificaciones ejecutadas:**
-  - Inspección `git status`, `git log`, `git diff --stat` (detectados 8 archivos de Ronda 2 sin commitear).
-  - Verificación de integridad SHA-256 de `legacy-vbnet/jafeth.mdb`: `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B` (sin cambios).
-  - Verificación de toolchain local: JDK `21.0.6`, Maven `3.9.9`, Node `v26.13.0`, PostgreSQL `16.3`, ausencia de `docker`.
-- **Resultado:** **Completado** (documentación de planificación creada y verificada).
-- **Pendientes / Riesgos:**
-  - 8 archivos de documentación de Ronda 2 pendientes de commit en Git.
-  - Docker no disponible localmente (resolver en `E0.4`).
-  - Insumos visuales `PD-03` pendientes para cierre visual final de `recibo_egreso.jrxml`.
-- **Commit asociado:** Pendiente de revisión y autorización del propietario.
+- **Archivos creados:** `documentation/implementation/{implementation-plan,phase-2-technical-gate,progress,testing-strategy,decisions-log}.md`
+- **Resultado:** **Completado y aprobado**
+- **Commit asociado:** `d6041cd` (`docs(wave1): incorporar plan de implementación, gate técnico, estrategia QA y seguimiento`)
+
+### Tarea `E0.1` — Higiene Git y Cierre Documental de Fase 1
+- **Identificador:** `E0.1`
+- **Objetivo:** Revisar diffs de los 8 archivos pendientes de Ronda 2 de Fase 1, consolidarlos en commits limpios y endurecer `.gitignore` y `.gitattributes` preservando `legacy-vbnet/`.
+- **Agente responsable:** `migration-architect`
+- **Archivos modificados/creados:** `.gitignore` (actualizado), `.gitattributes` (creado), consolidación de los 8 archivos de Fase 1 y los 5 de planificación Ola 1.
+- **Verificaciones ejecutadas:** `git diff`, `git diff --check`, verificación SHA-256 `legacy-vbnet/jafeth.mdb` (`3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`).
+- **Resultado:** **Completado**
+- **Commits asociados:**
+  - `2765de0` (`docs(phase1): consolidar actualización ronda 2 de análisis, arquitectura y ADRs`)
+  - `d6041cd` (`docs(wave1): incorporar plan de implementación, gate técnico, estrategia QA y seguimiento`)
+  - `7b050e9` (`chore(repo): endurecer .gitignore y política de finales de línea (.gitattributes)`)
+
+### Tarea `E0.2`–`E0.5` — Gate Técnico, Evaluación de Seguridad, Entorno y Contratos Pre-Código
+- **Identificador:** `E0.2` / `E0.3` / `E0.4` / `E0.5`
+- **Objetivo:** Investigar versiones exactas, compatibilidad y licencias (0 AGPL), auditar alternativas de autenticación/seguridad (`ADR-010`), cerrar estrategia de entorno local con PostgreSQL `16.3` nativo y publicar contratos pre-código (OpenAPI, Modelo PostgreSQL 16, Mapeo `recibo_egreso.jrxml` y Plan QA/Seguridad).
+- **Agentes responsables:** `migration-architect` (coordinación, Gate, `ADR-010`, `ADR-011`, OpenAPI), `database-specialist` (`postgresql-target-model.md`), `reports-specialist` (`report-mapping.md`), `qa-security` (`test-plan.md` y auditoría `ADR-010`).
+- **Archivos creados/modificados:**
+  - `documentation/implementation/phase-2-technical-gate.md` (actualizado con resultados completos)
+  - `documentation/architecture/decisions.md` (añadidos `ADR-010` y `ADR-011` en estado `Propuesto`)
+  - `documentation/implementation/wave1-openapi-contract.md` (creado)
+  - `documentation/architecture/postgresql-target-model.md` (creado)
+  - `documentation/reports/report-mapping.md` (creado)
+  - `documentation/qa/test-plan.md` (creado)
+  - `documentation/implementation/decisions-log.md` y `documentation/implementation/progress.md` (actualizados)
+- **Decisiones y hallazgos críticos documentados:**
+  1. **`JAVA_HOME` local apunta a JDK 11 (`Corretto 11.0.23`)** aunque JDK `21.0.6` esté instalado (`mvn.cmd -v` ejecutó en Java 11 con `Cp1252`) → obligatorio corregir antes de `E2`.
+  2. **Spring Boot `3.5.16` finalizó soporte OSS comunitario el 30-Jun-2026**, mientras **Spring Boot `4.1.x`/`4.2.x`** tiene soporte OSS activo pero migra a Jackson 3 (`tools.jackson.*`) → presentado como `DEC-GATE-01` / `ADR-011` para decisión del propietario.
+  3. **JasperReports `7.1.1` + `jasperreports-openpdf:7.1.1`** (OpenPDF 3.x, Java 21, **LGPL-3.0/MPL-2.0, cero AGPL**) + Font Extensions **Liberation Sans / Liberation Sans Narrow** (SIL OFL 1.1) + hallazgo técnico de marca de agua diagonal por imagen SVG/PNG en `<background>` (`DEC-GATE-02`).
+  4. **Node.js `26.13.0`** confirmado como **Active LTS** ("Lithium", EOL Abr-2029); `npm 11.20.0` funcional vía `npm.cmd`.
+  5. **Auditoría `qa-security` sobre `ADR-010`:** recomienda Sesión HTTP `HttpOnly + Secure + SameSite=Lax` + CSRF SPA, `DelegatingPasswordEncoder` (`Argon2id` o `BCrypt 12`), respuesta uniforme `401` sin enumeración (evitar `423` por cuenta; `429` solo por IP) y añadir **`POST /api/v1/auth/change-password`** + guardia `403` para que `must_change_password` sea real en Ola 1.
+  6. **Entorno local confirmado:** PostgreSQL `16.3` nativo (`jafethsoft_dev` y `jafethsoft_test` aisladas con `clean-disabled: true` fuera de `test`) + `docker-compose.yml` portable/CI.
+- **Pruebas / Verificaciones ejecutadas:** Verificación local `mvn.cmd -v`, `npm.cmd -v`, `$env:JAVA_HOME`, verificación upstream de ciclo de vida y licencias (Spring Boot, Flyway 11, JasperReports 7.1.1 / OpenPDF 3.x, Node 26 LTS, React 19, Vite, Vitest, ArchUnit 1.5.1, PDFBox 3.0.8), revisión cruzada de contratos por `qa-security`, `database-specialist` y `reports-specialist`, y verificación de integridad `jafeth.mdb`.
+- **Resultado:** **Completado y Aprobado el 2026-11-27** (`DEC-GATE-01: B` Spring Boot `4.1.x`; `DEC-GATE-02: A` JasperReports `7.1.1` + `jasperreports-openpdf:7.1.1`; `DEC-GATE-03: A` Sesión Cookie `HttpOnly` + CSRF + `Argon2id` + `change-password`; `DEC-GATE-04: A` `database/migrations/`).
+- **Commit asociado:** Commit de cierre `E0` (`docs(gate): cerrar Gate técnico E0 con ADR-010, ADR-011 y contratos aprobados de Ola 1`).
 
 ---
 
 ## 3. Matriz de Trazabilidad de la Ola 1 (RTM Viva)
 
-Estados oficiales (`migration-validation`): `pendiente` → `analizado` → `implementado` → `probado` → `aprobado`.
-
-| ID | Módulo | Funcionalidad Original (VB.NET / Access / Crystal) | Implementación Nueva (Ola 1) | Prueba / Validación | Estado | Evidencia |
+| ID | Módulo | Funcionalidad Original | Implementación Nueva (Ola 1) | Prueba / Validación | Estado | Evidencia |
 |---|---|---|---|---|---|---|
-| **TRZ-W1-01** | `auth` | `frm_controlacceso`, `tbl_usuarios`, `tbl_perfiles`, `mdo_principal.encrip` | Login/Logout/Me, BCrypt/Argon2id, protección fuerza bruta sin enumeración, RBAC 3 roles (`01`/`02`/`03`) | Suite seguridad `auth` (`TS-AUTH-01..08`) | `analizado` | `pilot-proposal.md`, `target-architecture.md` |
-| **TRZ-W1-02** | `shared` | `frm_cajamenor.consecutivo` (`MAX(VAL)+1`), `simbolos()`, formato moneda/fecha Windows | `ConsecutiveService` (`SELECT FOR UPDATE`), `MoneyFormatter` (`HALF_UP` sin decimales), `NumberToWordsService`, reloj `America/Bogota`, `ProblemDetail` | Unitarias + concurrencia multi-hilo (`TS-SHR-01..06`) | `analizado` | `ADR-007`, `ADR-008` |
-| **TRZ-W1-03** | `treasury` | `frm_cajamenor.btn_grabar_Click`, `txt_valor_LostFocus` (`>= 1000`), `cajamenor` | `GET /siguiente-numero-provisional`, `POST /api/v1/egresos` (mín. `$1.000`, atómico, inmutable, `ADMIN`/`SELLER`), `GET /api/v1/egresos`, `GET /api/v1/egresos/{numero}` | Integración + RBAC + límites + concurrencia (`TS-TRS-01..10`) | `analizado` | `pilot-proposal.md`, `legacy-vs-target-rules-matrix.md` |
-| **TRZ-W1-04** | `treasury` | `frm_cajamenor.btn_anular_Click` (sin rol, sin motivo, sin auditoría) | `POST /api/v1/egresos/{numero}/anular` (exclusivo `ADMIN`, motivo obligatorio, conserva registro con usuario/fecha/hora/motivo, sin `PUT`/`PATCH`/`DELETE`) | Integración + seguridad + inmutabilidad (`TS-TRS-11..16`) | `analizado` | `ADR-003`, `DC-04`, `DC-08` |
-| **TRZ-W1-05** | `reporting` | `rpt_egreso.rpt`, `frm_rpt_egreso` (sin marca en anulados, SQL concatenado) | `reports/templates/recibo_egreso.jrxml` + Font Extensions + `GET /api/v1/egresos/{numero}/pdf` (COP sin decimales; en anulados `DOCUMENTO ANULADO`, marca diagonal `ANULADO` y auditoría) | Inspección automática PDF + validación visual `PD-03` (`TS-RPT-01..06`) | `analizado` | `crystal-reports-inventory.md`, `ADR-004` |
-| **TRZ-W1-06** | `frontend` | `frm_esc` (escritorio MDI/modal), `frm_controlacceso`, `frm_cajamenor` | Shell React+TS+Bootstrap 5, Login, menú por rol, listado filtrable, registro con provisional/definitivo, detalle inmutable, modal anulación Admin, banner `DOCUMENTO ANULADO`, visor PDF | Vitest + Testing Library + a11y + E2E (`TS-FE-01..10`) | `analizado` | `pilot-proposal.md`, `ADR-005` |
+| **TRZ-W1-01** | `auth` | `frm_controlacceso`, `tbl_usuarios`, `tbl_perfiles`, `encrip` | Login/Logout/Me/Change-Password, `Argon2id`/`BCrypt`, fuerza bruta sin enumeración, RBAC 3 roles | `TC-AUTH-01..05`, `TC-SEC-02/05/06` | `analizado` | `ADR-010`, `wave1-openapi-contract.md`, `test-plan.md` |
+| **TRZ-W1-02** | `shared` | `consecutivo` (`MAX(VAL)+1`), `simbolos()`, formato Windows | `ConsecutiveService` (`SELECT FOR UPDATE`), `MoneyFormatter` (`HALF_UP`), `NumberToWordsService`, `America/Bogota`, `ProblemDetail` | `TC-CON-01..03`, `TC-MON-01/03`, `TC-NTW-01..04` | `analizado` | `ADR-007`, `ADR-008`, `postgresql-target-model.md` |
+| **TRZ-W1-03** | `treasury` | `frm_cajamenor.btn_grabar_Click`, `cajamenor` | Provisional, `POST /egresos` (`>= $1.000`, atómico, `ADMIN`/`SELLER`), listado filtrable y detalle (3 roles) | `TC-DB-01..06`, `TC-RBAC-01..04`, `TC-MON-02`, `TC-CON-04` | `analizado` | `wave1-openapi-contract.md`, `postgresql-target-model.md` |
+| **TRZ-W1-04** | `treasury` | `frm_cajamenor.btn_anular_Click` | `POST /egresos/{numero}/anular` (solo `ADMIN`, motivo obligatorio, conserva registro, sin `PUT`/`PATCH`/`DELETE`) | `TC-IMM-01..05`, `TC-SEC-01` | `analizado` | `ADR-003`, `wave1-openapi-contract.md`, `test-plan.md` |
+| **TRZ-W1-05** | `reporting` | `rpt_egreso.rpt`, `frm_rpt_egreso` | `reports/templates/recibo_egreso.jrxml` (JR 7.1.1 + OpenPDF 3.x + Liberation Sans) + `GET /egresos/{numero}/pdf` | `TC-PDF-01..05` | `analizado` | `report-mapping.md`, `ADR-011`, `test-plan.md` |
+| **TRZ-W1-06** | `frontend` | `frm_esc`, `frm_controlacceso`, `frm_cajamenor` | React 19 + Vite + TS + Bootstrap 5, Login/Change-Password, menú por rol, listado, registro, detalle inmutable, anulación Admin, visor PDF | `TC-UI-01..05`, `TC-SEC-04/05` | `analizado` | `implementation-plan.md`, `test-plan.md` |

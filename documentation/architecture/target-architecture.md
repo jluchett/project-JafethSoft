@@ -1,10 +1,10 @@
 # Propuesta de Arquitectura Destino — Modernización JafethSoft (VB.NET → Java Web)
 
 **Autor:** Arquitecto Principal (`migration-architect`)  
-**Fecha de actualización:** 2026-11-27 *(Ronda 2 — incorporando reglas comerciales, de presentación monetaria, documentos anulados, facturación/abonos e inventario/kardex confirmadas por el propietario)*  
-**Estado:** **DIRECCIÓN TÉCNICA APROBADA — EN REVISIÓN DOCUMENTAL PREVIA A APROBACIÓN DEL GATE TÉCNICO DE FASE 2 (SIN IMPLEMENTACIÓN INICIADA)**
+**Fecha de actualización:** 2026-11-27 *(Gate Técnico `E0` aprobado — actualizando stack a Spring Boot `4.1.x`, JasperReports `7.1.1` + OpenPDF 3.x y `ADR-010`/`ADR-011`)*  
+**Estado:** **ARQUITECTURA BASE APROBADA TRAS CIERRE DEL GATE TÉCNICO `E0` — LISTA PARA AUTORIZACIÓN DE ETAPA `E1`**
 
-> **Nota sobre versiones y licencias:** La dirección tecnológica está aprobada (`Java 21`, `Spring Boot 3.x`, `Maven`, `React + Vite + TypeScript`, `Bootstrap 5`, `PostgreSQL + Flyway`, `JasperReports`, monolito modular). Antes de escribir código en Fase 2 se ejecutará el Gate técnico para validar y fijar las versiones menores exactas y licencias (especialmente JasperReports / OpenPDF y dependencias Maven/npm).
+> **Nota sobre versiones y licencias (Gate `E0` cerrado):** Stack aprobado: `Java 21.0.6 LTS`, **`Spring Boot 4.1.x`** (`ADR-011`, `DEC-GATE-01: Opción B`), `Maven 3.9.9`, `React 19 + Vite + TypeScript + Bootstrap 5.3`, `PostgreSQL 16.3 + Flyway 11` (`database/migrations/` como fuente única, `DEC-GATE-04: Opción A`), **`JasperReports 7.1.1 + jasperreports-openpdf:7.1.1`** (OpenPDF 3.x LGPL/MPL, 0 AGPL, `DEC-GATE-02: Opción A`) y sesión HTTP `HttpOnly + Secure + SameSite=Lax` + CSRF + `Argon2id` (`ADR-010`, `DEC-GATE-03: Opción A`). Ver detalle en [phase-2-technical-gate.md](../implementation/phase-2-technical-gate.md).
 
 ---
 
@@ -37,7 +37,7 @@
 ```mermaid
 flowchart TB
     User["Usuario (Navegador Web\nDesktop / Tablet)"] -->|"HTTPS"| FE["Frontend SPA\nReact + Vite + TypeScript + Bootstrap 5\n(frontend/)"]
-    FE -->|"REST JSON / PDF\n/api/v1/* (HTTPS + Spring Security)"| BE["Backend Monolito Modular\nJava 21 + Spring Boot 3.x + Maven\n(backend/)"]
+    FE -->|"REST JSON / PDF\n/api/v1/* (HTTPS + Spring Security)"| BE["Backend Monolito Modular\nJava 21 + Spring Boot 4.1.x + Maven\n(backend/)"]
     BE -->|"JDBC / JPA (HikariCP)\nTransacciones ACID + SELECT FOR UPDATE"| DB[("PostgreSQL\nFlyway Migrations + Semillas\n(database/)")]
     BE -->|"JasperReports Engine\nJRXML + Font Extensions"| PDF["Generador PDF\n(reports/templates/*.jrxml)"]
 ```
@@ -126,7 +126,7 @@ Dentro de una única transacción `@Transactional` en `billing` (`POST /api/v1/f
 
 | Módulo | Endpoints proyectados | Roles permitidos |
 |---|---|---|
-| `auth` *(Piloto)* | `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | Público (login) / Autenticado |
+| `auth` *(Piloto)* | `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `POST /api/v1/auth/change-password` | Público (login) / Autenticado (`ADR-010`) |
 | `auth` *(Ola 2)* | `GET/POST/PUT/PATCH /api/v1/usuarios`, `GET /api/v1/perfiles` | Solo `ADMIN` |
 | `treasury` *(Piloto)* | `GET /api/v1/egresos`, `GET /api/v1/egresos/siguiente-numero-provisional`, `GET /api/v1/egresos/{numero}`, `GET /api/v1/egresos/{numero}/pdf` | `ADMIN`, `ACCOUNTANT`, `SELLER` |
 | `treasury` *(Piloto)* | `POST /api/v1/egresos` *(valida mínimo `\$1.000` COP en backend)* | `ADMIN`, `SELLER` |

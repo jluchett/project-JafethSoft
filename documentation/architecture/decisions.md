@@ -5,10 +5,10 @@
 ---
 
 ## ADR-001: Estilo Arquitectónico — Monolito Modular frente a Microservicios
-- **Estado:** **Aprobada como dirección técnica** *(sujeta a validación de versiones/licencias en Gate técnico de Fase 2)*
+- **Estado:** **Aprobada** *(versiones exactas fijadas en Gate Técnico `E0` — ver `ADR-011`)*
 - **Contexto:** `JafethSoft1.0` tiene 18 formularios, 14 tablas en Access, 2 reportes activos y operaciones transaccionales fuertemente acopladas (consecutivos atómicos, facturación, abonos, caja menor, anulación con devolución inmediata de inventario).
-- **Opciones consideradas:** (1) Monolito modular en Spring Boot 3.x + Java 21 + Maven; (2) Microservicios separados.
-- **Decisión:** **Opción 1 — Monolito modular** (`auth`, `catalog`, `inventory`, `billing`, `receivables`, `treasury`, `reporting`, `shared`).
+- **Opciones consideradas:** (1) Monolito modular en Spring Boot + Java 21 + Maven; (2) Microservicios separados.
+- **Decisión:** **Opción 1 — Monolito modular** (`auth`, `catalog`, `inventory`, `billing`, `receivables`, `treasury`, `reporting`, `shared`) sobre **Java 21 + Spring Boot `4.1.x` + Maven** (`ADR-011`).
 - **Consecuencias y riesgos:** Transacciones ACID locales simples (esenciales para anulación + devolución kardex + `SELECT FOR UPDATE`) y bajo costo operativo. Riesgo de acoplamiento interno mitigado mediante fronteras estrictas de paquete.
 
 ---
@@ -82,3 +82,37 @@
   2. **Devolución automática de inventario en anulación de factura:** al confirmarse la anulación, dentro de la **misma transacción** y de forma inmediata (sin segunda autorización), el sistema devuelve al stock las cantidades de la factura mediante **movimientos compensatorios en el kardex**, conservando los movimientos originales, evitando devoluciones duplicadas (validación de estado bajo bloqueo `FOR UPDATE` + restricción `UNIQUE` en movimiento compensatorio por detalle de factura) y dejando el stock disponible inmediatamente incluso si hubo ventas posteriores.
   3. **Ventas con inventario insuficiente:** el sistema **NO bloquea** ventas por falta de stock; permite guardar la factura, muestra una **advertencia visual** de existencias insuficientes, admite **stock negativo** y registra el movimiento de salida en el kardex.
 - **Consecuencias y riesgos:** Elimina descuadres entre cartera, facturación y kardex manteniendo operación comercial ágil sin bloqueos en caja. Sigue pendiente comercialmente definir el catálogo oficial de unidades de medida (aclarando `"/32 Kg"` vs `250g`) antes de Ola 2/4.
+
+---
+
+## ADR-010: Autenticación, Transporte de Sesión, Hashing de Contraseñas y Protección contra Fuerza Bruta
+- **Estado:** **Aprobada (Cierre Gate Técnico `E0` — `DEC-GATE-03: Opción A`)**
+- **Fecha:** 2026-11-27
+- **Contexto:** `JafethSoft1.0` usaba cifrado reversible `+127`, permitía enumeración de usuarios al salir de `txt_codigo` y no aplicaba límite de intentos (`CANTINTENTO` sin uso). La aplicación web SPA (React + Vite) consumirá el monolito modular Spring Boot, incluyendo endpoints de descarga/visualización de PDF (`GET /api/v1/egresos/{numero}/pdf`) y acciones restringidas por los 3 roles confirmados (`ADMIN`, `ACCOUNTANT`, `SELLER`).
+- **Supuestos clave:** Monolito modular con concurrencia operativa pequeña/mediana (equipos de oficina/ventas internos), operación sobre HTTPS en producción y sin requisito inmediato de federación multi-microservicio ni aplicación móvil nativa.
+- **Opciones evaluadas:**
+  1. **Transporte de sesión:**
+     - **Opción A (Aprobada):** Sesión HTTP stateful en servidor respaldada por Cookie `HttpOnly; Secure; SameSite=Lax` + protección CSRF estándar de Spring Security (`CookieCsrfTokenRepository` + `XorCsrfTokenRequestAttributeHandler`).
+     - **Opción B (Descartada):** `JWT Bearer` de vida corta (10–15 min) en memoria de React + Refresh Token en Cookie `HttpOnly` + revocación en BD.
+  2. **Algoritmo de hashing:**
+     - **Opción A (Aprobada):** `Argon2id` (`Argon2PasswordEncoder` + `org.bouncycastle:bcprov-jdk18on`, licencia MIT) bajo `DelegatingPasswordEncoder`.
+     - **Opción B (Alternativa no seleccionada):** `BCrypt` (`strength = 12`, sin dependencia externa adicional).
+- **Decisión aprobada (`DEC-GATE-03: Opción A`):**
+  1. Adoptar **Sesión HTTP stateful con Cookie `HttpOnly; Secure; SameSite=Lax` + CSRF (`CookieCsrfTokenRepository` + handler SPA `XorCsrfTokenRequestAttributeHandler`)**, `sessionFixation().changeSessionId()`, timeout de inactividad `30 min` (máximo absoluto `8 h`), proxy *same-origin* en Vite dev, prohibiendo almacenar tokens en `localStorage`/`sessionStorage`, garantizando revocación inmediata en `POST /api/v1/auth/logout` y acceso autenticado seguro a PDFs sin tokens en URL.
+  2. Adoptar **`DelegatingPasswordEncoder`** con **`Argon2id`** (`m=19456 KiB`, `t=2`, `p=1`, `salt=16`, `hash=32`, + `org.bouncycastle:bcprov-jdk18on` MIT) sobre `usuarios.password_hash VARCHAR(255)`.
+  3. Aplicar **anti-enumeración estricta** (respuesta uniforme `401 Unauthorized` para usuario inexistente, clave incorrecta, inactivo y bloqueado + *dummy hash* contra *timing attacks*), **bloqueo temporal por cuenta** tras **5 intentos fallidos por 15 minutos** (`failed_login_attempts`, `locked_until`, sin DoS permanente) + **rate limit por IP** (`20 intentos / 15 min` → `429 Too Many Requests` + `Retry-After`).
+  4. Bootstrap idempotente del `Administrador` inicial vía variables de entorno (`APP_BOOTSTRAP_ADMIN_*`, *fail-fast* si clave `< 12` chars, sin secretos en Git) con `must_change_password = true`, acompañado obligatoriamente de **`POST /api/v1/auth/change-password`** y guardia backend `403 Forbidden` (`PASSWORD_CHANGE_REQUIRED`) sobre recursos operativos hasta completar el cambio inicial.
+- **Riesgos y mitigación:**
+  - *CSRF sobre cookies:* Mitigado mediante `SameSite=Lax` + `CookieCsrfTokenRepository` + validación de origen CORS explícito.
+  - *Pérdida de sesión al reiniciar servidor (en memoria):* Aceptable en Ola 1; si se requiere persistencia de sesiones en producción, se puede activar Spring Session JDBC sobre PostgreSQL sin cambiar contratos frontend.
+
+---
+
+## ADR-011: Selección de Generación Spring Boot (`4.1.x`) y Motor JasperReports `7.1.1` / OpenPDF `3.x`
+- **Estado:** **Aprobada (Cierre Gate Técnico `E0` — `DEC-GATE-01: Opción B`, `DEC-GATE-02: Opción A`, `DEC-GATE-04: Opción A`)**
+- **Fecha:** 2026-11-27
+- **Contexto:** En el Gate Técnico de Fase 2 (noviembre 2026) se verificó que: (1) el soporte comunitario (OSS) de **Spring Boot `3.5.16`** finalizó el 30 de junio de 2026, mientras **Spring Boot `4.1.x`** tiene soporte OSS activo y adopta Jackson 3 (`tools.jackson.*`); y (2) **JasperReports `7.1.1`** ofrece el módulo **`jasperreports-openpdf:7.1.1`** (OpenPDF 3.x nativo para Java 21, licencia LGPL-3.0/MPL-2.0, **0 dependencias AGPL**) y utiliza Jackson 2 (`com.fasterxml.jackson.*`) para parseo de `.jrxml`.
+- **Decisión aprobada:**
+  1. **Framework Backend (`DEC-GATE-01: Opción B`):** Adoptar **Spring Boot `4.1.x`** (soporte OSS activo, Java 21, Jakarta EE 11, `springdoc-openapi 3.0.x`). Como control preventivo obligatorio en `E2`, se ejecutará una prueba de humo Maven verificando la coexistencia limpia en classpath de Jackson 3 (Boot 4) + Jackson 2 (JasperReports `7.1.1`), manteniendo `Spring Boot 3.5.16` documentado únicamente como plan de contingencia ante un bloqueo técnico insuperable.
+  2. **Motor de Reportes (`DEC-GATE-02: Opción A`):** Fijar **JasperReports `7.1.1` + `jasperreports-openpdf:7.1.1`** (OpenPDF 3.x, Java 21, LGPL-3.0/MPL-2.0, **0 dependencias AGPL**) + Font Extensions con **`Liberation Sans`** y **`Liberation Sans Narrow`** (SIL OFL 1.1) + marca de agua diagonal por imagen SVG/PNG en banda `<background>`.
+  3. **Fuente única de migraciones Flyway (`DEC-GATE-04: Opción A`):** Mantener los scripts `.sql` exclusivamente en `database/migrations/` e incluirlos en `classpath:db/migration` mediante `<resources>` en `backend/pom.xml` (cero duplicación).
