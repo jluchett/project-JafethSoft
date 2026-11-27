@@ -1,0 +1,243 @@
+# Plan Detallado de Implementación — Ola 1 (Piloto): JafethSoft Web
+
+**Coordinador:** Arquitecto Principal (`migration-architect`)  
+**Fecha de creación:** 2026-11-27  
+**Estado:** **PLAN PROPUESTO PARA REVISIÓN Y APROBACIÓN (SIN CÓDIGO GENERADO NI DEPENDENCIAS INSTALADAS)**  
+**Documentos fuente vinculantes:**
+- [AGENTS.md](../../AGENTS.md) y reglas en `.agents/rules/`
+- [phase1-consolidated-report.md](../analysis/phase1-consolidated-report.md)
+- [pilot-proposal.md](../analysis/pilot-proposal.md)
+- [target-architecture.md](../architecture/target-architecture.md)
+- [decisions.md](../architecture/decisions.md) (`ADR-001` a `ADR-009`)
+- [legacy-vs-target-rules-matrix.md](../analysis/legacy-vs-target-rules-matrix.md)
+- [data-reconciliation-plan.md](../analysis/data-reconciliation-plan.md)
+- [crystal-reports-inventory.md](../analysis/crystal-reports-inventory.md)
+
+---
+
+## 1. Propósito y Principios de Ejecución
+
+Este plan gobierna la implementación incremental, supervisada y verificable de la **Ola 1 — Piloto** de la modernización de JafethSoft 1.0 (VB.NET 2008 / Access / Crystal Reports → Java 21 + Spring Boot 3.x + React/Vite/TypeScript + PostgreSQL + JasperReports).
+
+### Reglas innegociables que rigen la Ola 1
+1. **Protección total del sistema legado:** `legacy-vbnet/` y `legacy-vbnet/jafeth.mdb` permanecen en modo solo lectura estricto (SHA-256 verificado: `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`).
+2. **Sin migración de datos históricos:** PostgreSQL inicia limpio con esquema normalizado y semillas controladas (`DC-01`, `ADR-002`).
+3. **Continuidad de consecutivos sin fijar valores productivos aún:** `control_consecutivos` + `SELECT ... FOR UPDATE` en la misma transacción + `UNIQUE`. Valores semilla configurables en `dev`/`test`; los números definitivos los entregará el propietario antes de producción (`DC-02`, `ADR-007`).
+4. **Inmutabilidad total de operaciones guardadas:** Sin endpoints `PUT`/`PATCH`/`DELETE` ni acciones UI de edición/eliminación sobre egresos; únicamente anulación por `Administrador` con `usuario`, `fecha`, `hora` y `motivo` obligatorio (`DC-04`, `ADR-003`).
+5. **RBAC exacto en backend y frontend:** `01 Administrador` (consultar, crear, anular, administrar usuarios), `02 Contador` (exclusivamente consulta), `03 Vendedor` (consultar y crear; sin anulación ni administración de usuarios) (`DC-03`, `ADR-003`).
+6. **Caja Menor y moneda COP:** Monto mínimo `$1.000` COP (`valor >= 1000.00`), almacenamiento `NUMERIC(14,2)` / `BigDecimal`, presentación en UI y PDF **sin decimales** redondeando con `RoundingMode.HALF_UP` sin modificar el valor almacenado, zona horaria `America/Bogota` (`DC-05`, `DC-07`, `ADR-008`).
+7. **Documentos anulados en UI y PDF:** Aviso superior **`DOCUMENTO ANULADO`**, marca de agua diagonal **`ANULADO`** (en Recibo de Caja) y bloque visible de auditoría (**usuario, fecha, hora y motivo**) (`DC-08`, `ADR-004`).
+8. **Flujo supervisado de 10 pasos por etapa:** Ninguna etapa inicia sin cierre y aprobación de la anterior; QA (`qa-security`) valida de forma independiente; ningún agente edita archivos simultáneamente con otro.
+
+---
+
+## 2. Mapa de Dependencias entre Etapas de la Ola 1
+
+```mermaid
+flowchart TD
+    E0["Etapa 0: Higiene Git + Gate Técnico\n(Versiones, Licencias, Auth, Contratos)"]
+    E1["Etapa 1: Entorno Local + Esquema PostgreSQL/Flyway\n(devops + database-specialist)"]
+    E2["Etapa 2: Esqueleto Backend Modular + shared\n(Consecutivos FOR UPDATE, MoneyFormatter, NumberToWords)"]
+    E3["Etapa 3: Backend auth\n(Login, Logout, Me, Fuerza Bruta, RBAC 3 roles)"]
+    E4["Etapa 4: Backend treasury\n(Caja Menor / Egresos inmutables + Anulación Admin)"]
+    E5["Etapa 5: Backend reporting + JRXML\n(recibo_egreso.jrxml + Font Extensions + PDF)"]
+    E6["Etapa 6: Frontend Base + Sistema Visual + Auth\n(React/TS/Bootstrap 5, Layout, Componentes)"]
+    E7["Etapa 7: Frontend Caja Menor / Egresos\n(Listado, Registro, Detalle Inmutable, Anulación, PDF)"]
+    E8["Etapa 8: Verificación Integral QA/Seguridad\n(E2E, OWASP, Paridad, Cierre Ola 1)"]
+
+    E0 --> E1
+    E0 --> E6
+    E1 --> E2
+    E2 --> E3
+    E3 --> E4
+    E4 --> E5
+    E3 --> E6
+    E4 --> E7
+    E5 --> E7
+    E6 --> E7
+    E5 --> E8
+    E7 --> E8
+```
+
+> **Coordinación de paralelismo seguro:** Una vez aprobado el contrato OpenAPI en **E0** y completada **E3** (`auth`), `frontend-uiux` (en `frontend/`) puede avanzar en **E6** mientras `backend-java` (en `backend/`) implementa **E4** (`treasury`) y `reports-specialist` (en `reports/`) prepara el diseño JRXML de **E5**, manteniendo fronteras estrictas de carpetas sin solapamiento de archivos.
+
+---
+
+## 3. Desglose Detallado por Etapas, Tareas y Subtareas
+
+### Etapa 0 (`E0`) — Higiene del Repositorio y Gate Técnico (Pre-Código)
+**Objetivo:** Limpiar el estado Git de Fase 1, endurecer `.gitignore`, validar y fijar versiones exactas/licencias/arquitectura de sesión y publicar los contratos técnicos antes de escribir la primera línea de código.  
+**Agentes participantes:** `migration-architect` (líder), `database-specialist`, `backend-java`, `frontend-uiux`, `reports-specialist`, `devops`, `qa-security`.
+
+| ID | Tarea y Subtareas | Agente | Archivos / Alcance Permitido | Entregable Verificable |
+|---|---|---|---|---|
+| **E0.1** | **Higiene Git y cierre documental de Fase 1**<br>- Revisar y consolidar en commit los 8 archivos modificados de Ronda 2 en `documentation/`.<br>- Confirmar política de saltos de línea (`.gitattributes` LF) y endurecer `.gitignore` (Maven `target/`, Node `node_modules/`, `dist/`, `.env*`, logs, IDE, salidas PDF temporales) preservando `/legacy-vbnet`. | `migration-architect` + `devops` | `.gitignore`, `.gitattributes`, `documentation/` | Working tree limpio y commits ordenados de cierre Fase 1 + Plan Ola 1. |
+| **E0.2** | **Gate Técnico: Versiones, Compatibilidad y Licencias**<br>- Validar versiones exactas: Java `21.0.6` (instalado), Spring Boot `3.4.x`/`3.5.x`, Maven `3.9.9` (instalado), PostgreSQL `16.x`, Flyway (`flyway-core` + `flyway-database-postgresql`), `springdoc-openapi`, React + Vite + TypeScript + Bootstrap 5.<br>- Validar compatibilidad de **Node `v26.13.0`** (instalado localmente) y política de ejecución PowerShell para `npm`.<br>- **Validación crítica JasperReports + OpenPDF:** definir rama exacta (`6.21.x` vs `7.0.x`), compatibilidad con Java 21 / Spring Boot 3.x, confirmación de **cero dependencias AGPL** (solo LGPL/MPL/Apache/MIT) y fuentes libres (OFL/Apache) para Font Extensions. | `migration-architect` + `backend-java` + `frontend-uiux` + `reports-specialist` + `devops` | `documentation/implementation/phase-2-technical-gate.md`, `documentation/architecture/decisions.md` | Matriz completa de versiones y licencias aprobada en `phase-2-technical-gate.md`. |
+| **E0.3** | **Diseño de Autenticación, Sesión y Protección contra Fuerza Bruta**<br>- Evaluar y cerrar transporte de sesión (`HttpOnly Cookie` vs `JWT Bearer` de vida corta), protección CSRF/CORS, política de hashing (`BCrypt` cost >= 12 vs `Argon2id`), bloqueo progresivo/temporal por intentos fallidos, y bootstrap seguro del `Administrador` inicial por variables de entorno.<br>- Registrar decisión como `ADR-010`. | `migration-architect` + `backend-java` + `qa-security` | `documentation/implementation/phase-2-technical-gate.md`, `documentation/architecture/decisions.md` | `ADR-010` redactado y aprobado por el propietario. |
+| **E0.4** | **Estrategia de Entorno Local (Docker vs PostgreSQL 16 Nativo)**<br>- Verificar ausencia actual de Docker en el equipo local y presencia de PostgreSQL `16.3`.<br>- Definir soporte dual: `docker-compose.yml` para entornos con Docker/CI y perfil reproducible para PostgreSQL `16.3` local con bases aisladas (`jafethsoft_dev`, `jafethsoft_test`), definiendo cómo correrán pruebas de integración (Testcontainers vs PostgreSQL local). | `devops` + `database-specialist` | `documentation/implementation/phase-2-technical-gate.md`, `documentation/implementation/decisions-log.md` | Estrategia de entorno local y de pruebas acordada sin bloqueos. |
+| **E0.5** | **Contratos Pre-Código (Contract-First)**<br>- Especificar contrato OpenAPI 3 de Ola 1 (`auth` + `treasury/egresos` + `reporting/pdf` + `ProblemDetail`).<br>- Redactar modelo físico PostgreSQL de Ola 1 (`postgresql-target-model.md`) y definir ubicación única de migraciones Flyway.<br>- Redactar mapeo técnico de `recibo_egreso.jrxml` (`report-mapping.md`). | `migration-architect` + `database-specialist` + `reports-specialist` | `documentation/implementation/wave1-openapi-contract.md`, `documentation/architecture/postgresql-target-model.md`, `documentation/reports/report-mapping.md` | Contratos revisados por `backend-java`, `frontend-uiux` y `qa-security`. |
+
+**Gate de Salida `E0`:** Aprobación explícita del propietario sobre `phase-2-technical-gate.md`, `ADR-010` y los contratos de `E0.5` antes de crear cualquier archivo de código.
+
+---
+
+### Etapa 1 (`E1`) — Entorno Local y Cimiento de Base de Datos (PostgreSQL + Flyway)
+**Objetivo:** Contar con entorno PostgreSQL reproducible y migraciones Flyway idempotentes que implementen el esquema inicial de seguridad, empresa, consecutivos y `caja_menor`.  
+**Agentes participantes:** `devops`, `database-specialist`, `qa-security`.
+
+| ID | Tarea y Subtareas | Agente | Archivos / Alcance Permitido | Entregable Verificable |
+|---|---|---|---|---|
+| **E1.1** | **Configuración de entorno local y variables sin secretos**<br>- Crear `docker-compose.yml` (PostgreSQL 16 + `TZ=America/Bogota` + healthcheck).<br>- Crear `.env.example` documentando todas las variables requeridas (DB, `APP_BOOTSTRAP_ADMIN_*`, secretos de sesión/firma).<br>- Documentar instalación y operación local (Docker y PostgreSQL 16.3 nativo) en `documentation/operations/local-setup.md`. | `devops` | `docker-compose.yml`, `.env.example`, `documentation/operations/local-setup.md` | Entorno PostgreSQL levantado y documentado; 0 secretos en Git. |
+| **E1.2** | **Migraciones Flyway iniciales (Bloque A + Bloque B)**<br>- `V1`: `perfiles` (`01 ADMINISTRADOR`, `02 CONTADOR`, `03 VENDEDOR`), `usuarios` (`id`, `codigo UNIQUE`, `nombre`, `password_hash`, `perfil_id FK`, `activo`, `must_change_password`, `failed_login_attempts`, `locked_until`, auditoría), `configuracion_empresa` (parámetros del emisor sin PII productiva), `control_consecutivos` (`tipo_documento PK`, `ultimo_numero`, `prefijo`, `updated_at`, semillas temporales para `CAJA_MENOR`, `FACTURA`, `CLIENTE`, `INGRESO`).<br>- `V2`: `caja_menor` (`id IDENTITY PK`, `numero BIGINT UNIQUE NOT NULL`, `nombre`, `valor NUMERIC(14,2) CHECK (valor >= 1000.00)`, `concepto`, `fecha TIMESTAMPTZ`, `letras`, `estado CHECK ('ACTIVO','ANULADO')`, `created_by FK`, `created_at TIMESTAMPTZ`, `anulado_por FK`, `anulado_en TIMESTAMPTZ`, `motivo_anulacion`, `CHECK` auditoría completa si `ANULADO`, FKs `ON DELETE RESTRICT`, índices por `fecha` y `estado`). | `database-specialist` | `database/migrations/` (o ruta Flyway unificada definida en `E0.5`), `documentation/architecture/postgresql-target-model.md` | Scripts DDL/semillas limpios, idempotentes y sin contraseñas hardcodeadas. |
+| **E1.3** | **Validación independiente de esquema y restricciones negativas**<br>- Ejecutar migración desde cero sobre BD limpia.<br>- Probar rechazos de BD: egreso `< 1000.00`, `numero` duplicado, `estado` inválido, `ANULADO` sin `motivo_anulacion`/`anulado_por`/`anulado_en`, `DELETE` de usuario referenciado (`ON DELETE RESTRICT`). | `qa-security` | `documentation/qa/test-plan.md`, `documentation/implementation/progress.md` | Evidencia de ejecución Flyway + pruebas negativas 100% verdes. |
+
+---
+
+### Etapa 2 (`E2`) — Esqueleto Backend Modular y Módulo `shared`
+**Objetivo:** Construir la base Maven del monolito modular Java 21 / Spring Boot 3.x y los servicios transversales críticos (`ConsecutiveService`, `MoneyFormatter`, `NumberToWordsService`, `ProblemDetail`, `America/Bogota`).  
+**Agentes participantes:** `backend-java`, `qa-security`.
+
+| ID | Tarea y Subtareas | Agente | Archivos / Alcance Permitido | Entregable Verificable |
+|---|---|---|---|---|
+| **E2.1** | **Bootstrap Maven y estructura modular**<br>- Configurar `backend/pom.xml` con versiones aprobadas en `E0.2`.<br>- Crear paquetes `com.jafethsoft.{shared,auth,treasury,reporting}` con capas `web/application/domain/infrastructure`.<br>- Configurar `application.yml`, `application-dev.yml`, `application-test.yml`, zona horaria `America/Bogota` (`Clock` inyectable, Jackson, JDBC/Hibernate), `GlobalExceptionHandler` con `ProblemDetail` (RFC 7807/9457), `Correlation-ID` en logs, OpenAPI 3 y Actuator health.<br>- Añadir reglas ArchUnit para validar fronteras entre módulos y capas. | `backend-java` | `backend/pom.xml`, `backend/src/main/**`, `backend/src/test/**` | `mvn test` verde, arranque limpio con Flyway y ArchUnit activo. |
+| **E2.2** | **Servicios transversales en `shared`**<br>- `ConsecutiveService`: lectura provisional (`ultimo_numero + 1` sin bloqueo) y asignación definitiva (`SELECT ... FOR UPDATE` en `control_consecutivos` dentro de `@Transactional` existente).<br>- `MoneyFormatter`: formato COP sin decimales con `RoundingMode.HALF_UP` sin alterar el `BigDecimal` de 2 decimales.<br>- `NumberToWordsService`: conversión exacta a español (`>= 1.000` hasta cientos de millones, corrigiendo `DOCIENTOS`, `TRECIENTOS`, `SIECIENTOS`, `VENTI`, `TRENTA`, `ONCEMIL`, `CIEN UNO` de `simbolos()`). | `backend-java` | `backend/src/main/java/com/jafethsoft/shared/**`, `backend/src/test/java/com/jafethsoft/shared/**` | Servicios implementados y documentados en `documentation/implementation/module-shared.md`. |
+| **E2.3** | **Pruebas unitarias, precisión y concurrencia (`shared`)**<br>- Suite unitaria exhaustiva para `MoneyFormatter` (`1234.49 -> 1.234`, `1234.50 -> 1.235`, `BigDecimal` intacto) y `NumberToWordsService`.<br>- Prueba de integración multi-hilo (ej. 20 hilos simultáneos) sobre `ConsecutiveService` contra PostgreSQL real: 0 duplicados, secuencia contigua, y prueba de rollback inducido sin huecos. | `backend-java` -> revisión `qa-security` | `backend/src/test/**`, `documentation/implementation/progress.md` | Evidencia de `mvn test` con pruebas de concurrencia y rollback aprobadas. |
+
+---
+
+### Etapa 3 (`E3`) — Módulo `auth` (Autenticación, Sesión Segura, Fuerza Bruta y RBAC)
+**Objetivo:** Implementar autenticación real, gestión segura de contraseñas, protección contra fuerza bruta y control de acceso por los 3 roles confirmados.  
+**Agentes participantes:** `backend-java`, `qa-security`.
+
+| ID | Tarea y Subtareas | Agente | Archivos / Alcance Permitido | Entregable Verificable |
+|---|---|---|---|---|
+| **E3.1** | **Persistencia de identidad y bootstrap seguro**<br>- Entidades/repositorios `Perfil` y `Usuario` (consultas 100% parametrizadas).<br>- `PasswordEncoder` (`BCrypt` cost >= 12 o `Argon2id` según `ADR-010`).<br>- `AdminBootstrapRunner` que crea el `Administrador` inicial únicamente si no existen usuarios, leyendo variables de entorno (`APP_BOOTSTRAP_ADMIN_*`), sin secretos en código ni SQL. | `backend-java` | `backend/src/main/java/com/jafethsoft/auth/**` | Arranque seguro verificable con usuario admin bootstrap. |
+| **E3.2** | **Seguridad Spring Security 6, sesión y fuerza bruta**<br>- Configurar `SecurityFilterChain`, `@EnableMethodSecurity`, CORS restrictivo por entorno, headers de seguridad y mecanismo de sesión elegido en `ADR-010`.<br>- Implementar protección contra fuerza bruta (`failed_login_attempts`, `locked_until` con bloqueo temporal) y respuesta uniforme `401` sin enumeración de usuarios.<br>- Implementar endpoints `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`. | `backend-java` | `backend/src/main/java/com/jafethsoft/auth/**`, `documentation/implementation/module-auth.md` | Endpoints conformes al contrato OpenAPI de `E0.5`. |
+| **E3.3** | **Verificación independiente QA y seguridad de `auth`**<br>- Probar login válido/inválido (usuario inexistente vs clave incorrecta con respuesta indistinguible), bloqueo tras N intentos fallidos, logout/invalidación, `/me` autenticado y `401` sin sesión, y mapeo exacto de `ROLE_ADMIN`, `ROLE_ACCOUNTANT`, `ROLE_SELLER`. | `qa-security` | `backend/src/test/java/com/jafethsoft/auth/**` (revisión o pruebas QA dedicadas), `documentation/qa/security-findings.md` | Dictamen QA de Etapa 3 sin hallazgos críticos/altos. |
+
+---
+
+### Etapa 4 (`E4`) — Módulo `treasury` (Backend Caja Menor / Egresos)
+**Objetivo:** Implementar la lógica completa de Caja Menor / Egresos con inmutabilidad estricta, consecutivo provisional vs atómico, monto mínimo `$1.000` COP y anulación auditada exclusiva de Administrador.  
+**Agentes participantes:** `backend-java`, `qa-security`.
+
+| ID | Tarea y Subtareas | Agente | Archivos / Alcance Permitido | Entregable Verificable |
+|---|---|---|---|---|
+| **E4.1** | **Dominio, persistencia y consultas filtrables**<br>- Entidad `CajaMenor`, enum `EstadoEgreso` (`ACTIVO`, `ANULADO`), repositorio con `Specification`/JPQL parametrizado para filtros (`numero`, `fechaDesde`, `fechaHasta` en `America/Bogota`, `nombre`, `estado`) y paginación determinista.<br>- DTOs `record` de entrada/salida separados de la entidad JPA (incluyendo monto almacenado y monto visual formateado / datos de auditoría de creación y anulación). | `backend-java` | `backend/src/main/java/com/jafethsoft/treasury/**` | Persistencia y mapeo DTO aislados. |
+| **E4.2** | **Casos de uso y endpoints REST de Egresos**<br>- `GET /api/v1/egresos/siguiente-numero-provisional` (`ADMIN`, `ACCOUNTANT`, `SELLER`) — no bloquea ni reserva.<br>- `POST /api/v1/egresos` (`ADMIN`, `SELLER`; `ACCOUNTANT` -> `403`): valida `valor >= 1000.00`, beneficiario y concepto obligatorios, calcula `letras` con `NumberToWordsService`, asigna número definitivo con `ConsecutiveService` (`FOR UPDATE`) en misma transacción, guarda `created_by`/`created_at`, devuelve `201 Created`.<br>- `GET /api/v1/egresos` y `GET /api/v1/egresos/{numero}` (`ADMIN`, `ACCOUNTANT`, `SELLER`).<br>- `POST /api/v1/egresos/{numero}/anular` (**solo `ADMIN`**; `ACCOUNTANT`/`SELLER` -> `403`): exige `motivo` obligatorio (`@NotBlank`), bloquea registro (`FOR UPDATE`), rechaza `409 Conflict` si ya estaba `ANULADO`, conserva registro y guarda `anulado_por`, `anulado_en`, `motivo_anulacion`.<br>- **Cero endpoints `PUT`/`PATCH`/`DELETE`** (inmutabilidad estructural). | `backend-java` | `backend/src/main/java/com/jafethsoft/treasury/**`, `documentation/implementation/module-treasury.md` | API funcional conforme a OpenAPI y matriz de permisos. |
+| **E4.3** | **Pruebas integrales QA/Seguridad de `treasury`**<br>- Matriz completa RBAC (3 roles + anónimo × 5 endpoints + verificación `405`/`404` ante `PUT`/`PATCH`/`DELETE`).<br>- Valores límite (`999.99` rechazado, `1000.00` aceptado, `1500.50` almacenado exacto y redondeado visualmente a `1.501`).<br>- Concurrencia creando egresos simultáneamente + re-anulación (`409`) + motivo vacío (`400`) + rangos de fechas en `America/Bogota`. | `qa-security` | `documentation/qa/regression-matrix.md`, `documentation/implementation/progress.md` | Reporte QA de Etapa 4 con 100% de criterios aprobados. |
+
+---
+
+### Etapa 5 (`E5`) — Módulo `reporting` (JasperReports `recibo_egreso.jrxml` + PDF)
+**Objetivo:** Reconstruir manualmente `rpt_egreso.rpt` como `recibo_egreso.jrxml` con Font Extensions portables, presentación COP sin decimales y tratamiento visual completo para documentos anulados.  
+**Agentes participantes:** `reports-specialist`, `backend-java`, `qa-security`.
+
+| ID | Tarea y Subtareas | Agente | Archivos / Alcance Permitido | Entregable Verificable |
+|---|---|---|---|---|
+| **E5.1** | **Plantilla `recibo_egreso.jrxml` y Font Extensions**<br>- Crear `reports/templates/recibo_egreso.jrxml` y configuración de Font Extensions con fuentes libres aprobadas en `E0.2`.<br>- Replicar estructura funcional del recibo (`RECIBO DE CAJA`, `NO.`, `FECHA:`, `PAGADO A:`, `POR CONCEPTO DE:`, `VALOR EN LETRAS:`, `APROBADO`, `FIRMA DEL BENEFICIARIO:`, `C.C. / NIT.`), parametrizando datos del emisor desde `configuracion_empresa` y usando `textAdjust="StretchHeight"` para evitar truncamientos.<br>- Mostrar valor monetario **sin decimales** (`HALF_UP`).<br>- Condicional para `estado == 'ANULADO'`: aviso superior prominente **`DOCUMENTO ANULADO`**, marca de agua diagonal **`ANULADO`** en banda `background`, y bloque visible de auditoría (**usuario, fecha, hora `America/Bogota` y motivo**). | `reports-specialist` | `reports/templates/recibo_egreso.jrxml`, `reports/fonts/`, `documentation/reports/report-mapping.md` | Plantilla JRXML compilable (`.jasper`) con versión técnica funcional. |
+| **E5.2** | **Servicio Java de generación PDF y endpoint REST**<br>- Implementar `ReciboEgresoPdfService` en `reporting` (compilación/caché segura de `.jrxml`, parámetros tipados desde `CajaMenor` + `ConfiguracionEmpresa`, cero SQL incrustado en JRXML).<br>- Exponer `GET /api/v1/egresos/{numero}/pdf` (`ADMIN`, `ACCOUNTANT`, `SELLER`) devolviendo `application/pdf`, `Content-Disposition: inline; filename="recibo-egreso-{numero}.pdf"`, `Cache-Control: no-store`. | `backend-java` | `backend/src/main/java/com/jafethsoft/reporting/**`, `backend/src/main/resources/reports/**` (o carga controlada), `documentation/implementation/module-reporting.md` | PDF descargable para egresos activos y anulados. |
+| **E5.3** | **Verificación técnica de PDFs (Activo y Anulado)**<br>- Verificar con librería de inspección PDF en tests automatizados: firma `%PDF`, render sin errores de fuentes, presencia de número/beneficiario/concepto/letras/valor redondeado sin decimales, y en PDF anulado presencia obligatoria de `DOCUMENTO ANULADO`, `ANULADO` y datos de auditoría.<br>- *Nota:* El cierre estético definitivo de logo/papel/márgenes queda condicionado a la recepción de insumos `PD-03` del propietario. | `qa-security` + `reports-specialist` | `documentation/qa/test-plan.md`, `documentation/reports/report-mapping.md` | Evidencia de generación PDF activo/anulado verificada. |
+
+---
+
+### Etapa 6 (`E6`) — Frontend Plataforma Base, Sistema Visual y Autenticación
+**Objetivo:** Crear la aplicación web moderna en React + Vite + TypeScript + Bootstrap 5 con sistema visual corporativo propio parametrizable, autenticación segura, layout responsivo y componentes compartidos.  
+**Agentes participantes:** `frontend-uiux`, `qa-security`.
+
+| ID | Tarea y Subtareas | Agente | Archivos / Alcance Permitido | Entregable Verificable |
+|---|---|---|---|---|
+| **E6.1** | **Inicialización del proyecto y Sistema Visual Corporativo**<br>- Inicializar `frontend/` con Vite + React + TypeScript + Bootstrap 5 + Vitest/Testing Library.<br>- Definir tokens CSS corporativos parametrizables (colores provisionales neutros/institucionales, tipografía, espaciado, elevación, estados semánticos) sin inventar logo definitivo (`documentation/implementation/design-system.md`). | `frontend-uiux` | `frontend/package.json`, `frontend/vite.config.ts`, `frontend/src/shared/styles/**`, `documentation/implementation/design-system.md` | `npm run build` y `npm test` verdes. |
+| **E6.2** | **Capa HTTP, Autenticación y Protección de Rutas**<br>- Cliente HTTP tipado (`src/app/api/`) con soporte para el transporte de sesión aprobado en `ADR-010`, parser de `ProblemDetail` y manejo centralizado de `401`/`403`.<br>- `AuthContext`, pantalla de Login (accesible por teclado, sin enumeración, manejo de bloqueo temporal) y `ProtectedRoute` por rol. | `frontend-uiux` | `frontend/src/app/**`, `frontend/src/features/auth/**`, `documentation/implementation/module-frontend-shell.md` | Flujo completo login -> `/me` -> navegación -> logout funcional. |
+| **E6.3** | **Layout Responsivo y Componentes Reutilizables**<br>- Shell empresarial responsivo (sidebar filtrado por rol, header con identidad del usuario/rol y botón de salida).<br>- Componentes reutilizables en `src/shared/components/`: `DataTable` paginada, `CurrencyDisplay` (COP sin decimales `HALF_UP`), `BogotaDateTime`, `VoidedDocumentBanner` (`DOCUMENTO ANULADO` + marca `ANULADO`/`ANULADA` + auditoría), `AnnulmentModal` (motivo obligatorio), `PdfPreviewModal` / descarga segura, estados `loading`/`empty`/`error`. | `frontend-uiux` | `frontend/src/shared/**` | Pruebas unitarias de componentes (redondeo COP, banner anulado, modal motivo) verdes. |
+| **E6.4** | **Revisión QA, accesibilidad y seguridad Frontend Base**<br>- Verificar contraste, navegación por teclado, atributos ARIA, manejo seguro de sesión (sin secretos/tokens expuestos indebidamente) y renderizado por rol. | `qa-security` | `documentation/qa/security-findings.md`, `documentation/implementation/progress.md` | Aprobación QA del Shell Frontend. |
+
+---
+
+### Etapa 7 (`E7`) — Frontend Módulo Caja Menor / Egresos
+**Objetivo:** Implementar la experiencia web completa de Caja Menor conectada a los endpoints reales de `treasury` y `reporting`.  
+**Agentes participantes:** `frontend-uiux`, `qa-security`.
+
+| ID | Tarea y Subtareas | Agente | Archivos / Alcance Permitido | Entregable Verificable |
+|---|---|---|---|---|
+| **E7.1** | **Listado filtrable y paginado de Egresos**<br>- Vista principal con filtros (número, rango de fechas `America/Bogota`, beneficiario, estado `ACTIVO`/`ANULADO`), paginación, badges de estado, montos COP sin decimales y acceso a detalle/PDF.<br>- Botón "Nuevo egreso" visible solo para `ADMIN` y `SELLER` (oculto para `ACCOUNTANT`). | `frontend-uiux` | `frontend/src/features/treasury/**` | Listado conectado a `GET /api/v1/egresos` con pruebas de UI. |
+| **E7.2** | **Formulario de Registro de Nuevo Egreso**<br>- Al abrir, consulta `GET /api/v1/egresos/siguiente-numero-provisional` y lo muestra claramente rotulado como **Número provisional (puede cambiar al guardar)**.<br>- Campos obligatorios (`Pagado a`, `Valor >= $1.000`, `Concepto`), validación en tiempo real coherente con backend.<br>- Al guardar (`POST /api/v1/egresos`): muestra confirmación con el número definitivo; si difiere del provisional, presenta aviso destacado; permite abrir/descargar de inmediato el PDF. | `frontend-uiux` | `frontend/src/features/treasury/**` | Flujo de creación probado con escenario nominal, `< $1.000` y cambio de consecutivo. |
+| **E7.3** | **Detalle Inmutable, Anulación Exclusiva Admin y Visor PDF**<br>- Pantalla de detalle sin ninguna acción de edición ni eliminación.<br>- Acción "Ver / Descargar Recibo PDF" disponible para los 3 roles.<br>- Acción "Anular egreso" disponible únicamente para `ADMIN` sobre egresos `ACTIVO`, abriendo `AnnulmentModal` con motivo obligatorio y confirmación explícita.<br>- Si el egreso está `ANULADO`, mostrar en cabecera **`DOCUMENTO ANULADO`**, marca visual **`ANULADO`** y tarjeta de auditoría (**usuario, fecha, hora y motivo**). | `frontend-uiux` | `frontend/src/features/treasury/**`, `documentation/implementation/module-frontend-treasury.md` | Flujo completo validado para los 3 roles y ambos estados (`ACTIVO`/`ANULADO`). |
+
+---
+
+### Etapa 8 (`E8`) — Verificación Integral QA/Seguridad, Operación y Cierre de Ola 1
+**Objetivo:** Certificar de forma independiente la calidad funcional, de seguridad, de reportes y operativa de toda la Ola 1 antes de pasar a la Ola 2.  
+**Agentes participantes:** `qa-security`, `devops`, `reports-specialist`, `migration-architect`.
+
+| ID | Tarea y Subtareas | Agente | Archivos / Alcance Permitido | Entregable Verificable |
+|---|---|---|---|---|
+| **E8.1** | **Pruebas E2E, Paridad y Regresión completa de Ola 1**<br>- Ejecutar pruebas E2E integradas (Backend + PostgreSQL + PDF + Frontend) cubriendo los 3 roles (`Administrador`, `Contador`, `Vendedor`), creación concurrente, inmutabilidad, anulación y PDF activo/anulado.<br>- Completar matriz de regresión y equivalencia frente a `frm_controlacceso`, `frm_esc`, `frm_cajamenor` y `rpt_egreso.rpt`. | `qa-security` | `documentation/qa/regression-matrix.md`, `documentation/qa/test-plan.md` | 100% de criterios de aceptación de `pilot-proposal.md` con evidencia reproducible. |
+| **E8.2** | **Auditoría de Seguridad OWASP / ASVS de Ola 1**<br>- Verificar autenticación, RBAC backend/frontend, SQLi, XSS, CSRF, headers HTTP, gestión de secretos, exposición de errores (`ProblemDetail`), logs sin credenciales y permisos de descarga PDF. | `qa-security` | `documentation/qa/security-findings.md` | 0 vulnerabilidades críticas o altas abiertas. |
+| **E8.3** | **Automatización de verificación, CI y Backup/Restore**<br>- Documentar procedimiento de backup/restore PostgreSQL (`pg_dump`/`pg_restore`) y rollback forward-only.<br>- Preparar comandos/workflow reproducibles de build y pruebas (`mvn verify`, `npm run lint`, `npm test`, `npm run build`). | `devops` | `documentation/operations/backup-restore.md`, `documentation/operations/deployment.md`, `.github/workflows/` (si se aprueba) | Build y verificación reproducibles documentados. |
+| **E8.4** | **Cierre visual PDF (`PD-03`) y Dictamen de Salida Ola 1**<br>- Si el propietario ya entregó muestra `rpt_egreso`, logo, papel y datos vigentes del emisor (`PD-03`), ajustar `recibo_egreso.jrxml` y validar visualmente; si no, emitir cierre técnico con excepción documentada de ajuste visual pendiente.<br>- Consolidar `release-readiness.md`, actualizar RTM en `progress.md` y presentar informe de cierre de Ola 1. | `migration-architect` + `qa-security` + `reports-specialist` | `documentation/qa/release-readiness.md`, `documentation/implementation/progress.md` | Acta de cierre de Ola 1 lista para aprobación del propietario. |
+
+---
+
+## 4. Propiedad de Carpetas por Agente (Prevención de Conflictos)
+
+Para cumplir la regla de evitar ediciones simultáneas sobre los mismos archivos:
+
+| Agente | Carpetas / Archivos en Propiedad Exclusiva | Restricciones |
+|---|---|---|
+| `migration-architect` | `documentation/architecture/decisions.md`, `documentation/architecture/target-architecture.md`, `documentation/implementation/implementation-plan.md`, `progress.md`, `decisions-log.md`, `phase-2-technical-gate.md`, `wave1-openapi-contract.md` | Coordina contratos y aprueba cambios transversales; no implementa módulos completos directamente. |
+| `database-specialist` | `database/migrations/**`, `documentation/architecture/postgresql-target-model.md` | No ejecuta DDL/DML destructivo ni modifica `legacy-vbnet/`. |
+| `backend-java` | `backend/**`, `documentation/implementation/module-{shared,auth,treasury,reporting}.md` | Respeta contrato OpenAPI y esquema revisado por `database-specialist`; no modifica `frontend/`. |
+| `reports-specialist` | `reports/**`, `documentation/reports/report-mapping.md` | Entrega `.jrxml` y Font Extensions; coordina contrato DTO con `backend-java`. |
+| `frontend-uiux` | `frontend/**`, `documentation/implementation/design-system.md`, `module-frontend-*.md` | Consume exclusivamente contrato OpenAPI aprobado; no modifica `backend/`. |
+| `devops` | `docker-compose.yml`, `.env.example`, `.gitignore`, `.gitattributes`, `documentation/operations/**` | Sin secretos en Git; sin despliegues a producción. |
+| `qa-security` | `documentation/qa/**`, `documentation/implementation/testing-strategy.md` (más suites de prueba QA designadas) | Opera de forma independiente; reporta defectos reproducibles sin modificar código productivo salvo asignación explícita. |
+
+---
+
+## 5. Dependencias Arquitectónicas con Olas Futuras (Olas 2, 3 y 4)
+
+Aunque la Ola 1 se enfoca únicamente en Plataforma Base + Caja Menor, varias decisiones de diseño en Ola 1 preparan el terreno limpio para las Olas 2–4 y evitan retrabajo:
+
+| Dependencia Inter-Olas | Qué debemos prever desde ahora | Impacto si no se prevé |
+|---|---|---|
+| **Ola 1 → Ola 2 (Maestros)** | `perfiles`, `usuarios`, `configuracion_empresa`, `control_consecutivos`, el esquema de auditoría (`created_by`, `created_at`) y el Shell/Design System React se reutilizarán tal cual en `auth/users` y `catalog`. | Refactorización de tablas base y componentes compartidos. |
+| **Ola 1 → Ola 3 (Facturación y Abonos)** | 1) `control_consecutivos` debe crearse genérica por `tipo_documento` (`CAJA_MENOR`, `FACTURA`, `CLIENTE`, `INGRESO`).<br>2) `NumberToWordsService` debe soportar los rangos completos de facturación (cientos de millones) y sufijo configurable.<br>3) Los componentes frontend `VoidedDocumentBanner` y `AnnulmentModal` deben parametrizar el texto de marca de agua (`ANULADO` para egresos/abonos vs `ANULADA` para facturas).<br>4) `configuracion_empresa` debe contemplar los campos del emisor necesarios tanto para `recibo_egreso.jrxml` como para `cuenta_cobro.jrxml` (NIT, régimen, dirección, teléfonos, email, textos legales, rutas/referencias a logo y firma). | Duplicación de código y migraciones correctivas en Ola 3. |
+| **Ola 3 ↔ Ola 4 (CRÍTICA: Anulación de Facturas y Base de Inventario)** | Por `DC-11` y `DC-12` (`ADR-009`), al implementar **Facturación en Ola 3**:<br>- Emitir una factura requiere consultar existencias (para mostrar advertencia visual no bloqueante si falta stock) y registrar el movimiento `SALIDA` en el kardex.<br>- Anular una factura (tras validar 0 abonos activos) **exige devolver el inventario automáticamente en la misma transacción** mediante movimientos compensatorios `ANULACION_VENTA` con restricción `UNIQUE` anti-duplicados.<br>**Implicación de planificación:** Antes de implementar el guardado/anulación de facturas en **Ola 3**, debe implementarse el **núcleo mínimo del módulo `inventory`** (`movimientos_inventario`, servicio de registro de `SALIDA` y `ANULACION_VENTA`, y consulta de stock actual), dejando para **Ola 4** la UI completa de Ingresos (`EDA`), consultas completas de Kardex, Cartera/Saldos y Cierre Diario. | Si `inventory` se difiere al 100% hasta Ola 4, Ola 3 no podría cumplir `DC-11` ni `DC-12` y obligaría a reescribir la transacción de facturación/anulación. |
+| **Ola 1 + Ola 3 → Ola 4 (Cierre Diario `frm_diario`)** | El Cierre Diario (`treasury/daily-close`) agrega ingresos de `abonos` en estado `'ACTIVO'` menos egresos de `caja_menor` en estado `'ACTIVO'` en zona horaria `America/Bogota`. Por ello, desde Ola 1 `caja_menor` debe indexar `(fecha, estado)` y almacenar `TIMESTAMPTZ` exacto. | Consultas lentas o descuadres de día por desfase UTC vs `America/Bogota`. |
+| **Ola 1..4 → Salida a Producción (`PD-07`)** | Ninguna migración de Ola 1–4 debe asumir valores fijos productivos en `control_consecutivos`; el ajuste de consecutivos iniciales productivos será un procedimiento controlado de pre-producción con respaldo previo. | Riesgo de colisión o ruptura de continuidad documental al salir a producción. |
+
+---
+
+## 6. Plan de Actualización Documental por Etapa
+
+| Etapa | Documentos que se crean o actualizan obligatoriamente |
+|---|---|
+| **E0 (Gate Técnico)** | `phase-2-technical-gate.md`, `decisions.md` (`ADR-010`), `decisions-log.md`, `wave1-openapi-contract.md`, `postgresql-target-model.md`, `report-mapping.md`, `progress.md` |
+| **E1 (Entorno + BD)** | `operations/local-setup.md`, `architecture/postgresql-target-model.md`, `qa/test-plan.md`, `progress.md` |
+| **E2 (Backend `shared`)** | `implementation/module-shared.md`, `progress.md`, `decisions-log.md` (si aplica) |
+| **E3 (Backend `auth`)** | `implementation/module-auth.md`, `qa/security-findings.md`, `progress.md` |
+| **E4 (Backend `treasury`)** | `implementation/module-treasury.md`, `qa/regression-matrix.md`, `progress.md` |
+| **E5 (Backend `reporting` + JRXML)** | `implementation/module-reporting.md`, `reports/report-mapping.md`, `qa/test-plan.md`, `progress.md` |
+| **E6 (Frontend Shell)** | `implementation/design-system.md`, `implementation/module-frontend-shell.md`, `qa/security-findings.md`, `progress.md` |
+| **E7 (Frontend Caja Menor)** | `implementation/module-frontend-treasury.md`, `progress.md` |
+| **E8 (Cierre Ola 1)** | `qa/regression-matrix.md`, `qa/security-findings.md`, `qa/release-readiness.md`, `operations/backup-restore.md`, `operations/deployment.md`, `progress.md` |
+
+---
+
+## 7. Estrategia Propuesta de Primeros Commits (Ordenados)
+
+Siguiendo `.agents/rules/04-quality-and-git.md` (commits pequeños, descriptivos, sin binarios ni secretos):
+
+1. **`docs(phase1): consolidar actualización ronda 2 de análisis, arquitectura y ADRs`**  
+   Consolida los 8 archivos actualmente modificados en `documentation/analysis/` y `documentation/architecture/` para dejar una línea base limpia de Fase 1 antes de iniciar Ola 1.
+2. **`docs(wave1): incorporar plan de implementación, gate técnico, estrategia QA y seguimiento`**  
+   Registra los documentos creados en `documentation/implementation/` (`implementation-plan.md`, `phase-2-technical-gate.md`, `progress.md`, `testing-strategy.md`, `decisions-log.md`).
+3. **`chore(repo): endurecer .gitignore y política de finales de línea (.gitattributes)`**  
+   Añade exclusiones seguras para Java/Maven, Node/Vite, `.env*`, logs, IDE y artefactos temporales, conservando `/legacy-vbnet`.
+4. **`docs(gate): registrar validación de versiones, licencias, ADR-010 y contratos Ola 1`**  
+   Resultado aprobado de la Etapa 0 (`phase-2-technical-gate.md` cerrado, `ADR-010`, contrato OpenAPI, modelo PostgreSQL y mapeo `recibo_egreso`).
+5. **`chore(env): agregar entorno local PostgreSQL y plantilla .env.example sin secretos`** *(Inicio de Etapa 1, solo tras aprobación de Gate 0)*
+6. **`feat(db): agregar migraciones Flyway iniciales V1 (seguridad/consecutivos) y V2 (caja_menor)`** *(Etapa 1)*
+
+> **Nota:** Para las etapas de implementación de código (`E1` en adelante), cada etapa/módulo se desarrollará en ramas descriptivas (ej. `feat/wave1-e1-db-env`, `feat/wave1-e2-backend-shared`, etc.) revisadas antes de integrar en `main`.
