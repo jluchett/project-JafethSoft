@@ -1,9 +1,9 @@
 # Inventario y Análisis de Reportes Crystal Reports — JafethSoft 1.0 (Fase 1)
 
-**Fecha de análisis:** 2026-11-26 *(actualizado 2026-11-27 con decisiones del propietario)*  
+**Fecha de análisis:** 2026-11-26 *(actualizado 2026-11-27 — Ronda 2 con decisiones del propietario)*  
 **Especialista:** `reports-specialist`  
 **Alcance analizado (solo lectura):** `legacy-vbnet/JafethSoft1.0/` y copia de lectura temporal de `legacy-vbnet/jafeth.mdb` (sin modificar ningún archivo original)  
-**Estado:** Fase 1 — Alcance de reportes confirmado (**reconstruir `rpt_factura.rpt` y `rpt_egreso.rpt`**; **`rpt_factura_cont.rpt` queda fuera de la implementación inicial como referencia histórica**). Pendientes de confirmación e insumos: tamaño físico de papel, datos tributarios y textos legales vigentes, política definitiva de marca de agua para anulados, muestras PDF/escaneadas, logo oficial y confirmación de la firma `"Autorizado"`. Sin plantillas JRXML ni código Java implementados.
+**Estado:** Fase 1 — Decisiones confirmadas para reportes: **(1)** reconstruir únicamente **`rpt_factura.rpt`** y **`rpt_egreso.rpt`** (`rpt_factura_cont.rpt` queda fuera de implementación inicial como referencia histórica); **(2)** mostrar todos los valores monetarios COP **sin decimales**, redondeando al peso más cercano sin modificar el valor almacenado en `NUMERIC(14,2)`; **(3)** en documentos anulados incluir aviso superior **`DOCUMENTO ANULADO`**, marca de agua diagonal **`ANULADO`** / **`ANULADA`** según corresponda, e información de auditoría (**usuario, fecha, hora y motivo**). Pendientes de confirmación e insumos: tamaño físico de papel, copias, datos tributarios y textos legales vigentes, muestras PDF/escaneadas, logo oficial y confirmación de la firma `"Autorizado"`. Sin plantillas JRXML ni código Java implementados.
 
 ---
 
