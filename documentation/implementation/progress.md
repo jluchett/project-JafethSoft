@@ -1,8 +1,8 @@
 # Registro de Avance y Trazabilidad de Implementación — Ola 1 (Piloto)
 
 **Coordinador:** Arquitecto Principal (`migration-architect`)  
-**Última actualización:** 2026-11-27  
-**Estado global de la Ola 1:** **ETAPA `E0` (GATE TÉCNICO) CERRADA Y APROBADA (`DEC-GATE-01: B`, `02: A`, `03: A`, `04: A`) — LISTA PARA AUTORIZACIÓN DE ETAPA `E1`**
+**Última actualización:** 2026-12-02  
+**Estado global de la Ola 1:** **ETAPA `E1` COMPLETADA Y APROBADA (`GO`) EN RAMA `feat/wave1-e1-db-env` — PENDIENTE REVISIÓN DE CIERRE Y AUTORIZACIÓN PARA INICIAR `E2`**
 
 ---
 
@@ -11,9 +11,9 @@
 | Etapa | Nombre | Agentes Responsables | Estado | Avance | Evidencia / Cierre |
 |---|---|---|---|---:|---|
 | **PLAN** | Planificación detallada Ola 1 | `migration-architect` | **Aprobada** | 100% | Commit `d6041cd` |
-| **E0** | Higiene Git y Gate Técnico (Pre-Código) | `migration-architect`, `database-specialist`, `reports-specialist`, `qa-security` | **Completada y Aprobada** | 100% | Commits `2765de0`, `d6041cd`, `7b050e9` + commit de cierre `E0` (`ADR-010`, `ADR-011`, contratos aprobados) |
-| **E1** | Entorno Local y Cimiento PostgreSQL + Flyway | `devops`, `database-specialist`, `qa-security` | **Pendiente de autorización** | 0% | Desbloqueada tras cierre de `E0` |
-| **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E1` |
+| **E0** | Higiene Git y Gate Técnico (Pre-Código) | `migration-architect`, `database-specialist`, `reports-specialist`, `qa-security` | **Completada y Aprobada** | 100% | Commits `2765de0`, `d6041cd`, `7b050e9`, `24f4e67` |
+| **E1** | Entorno Local y Cimiento PostgreSQL + Flyway | `devops`, `database-specialist`, `qa-security` | **Completada y Aprobada (`GO`)** | 100% | Rama `feat/wave1-e1-db-env` (`0d5892c`, `5f165df`, `6178c62` + cierre QA); `V1`, `V2` y `TC-DB-01..06` 100% verdes en `jafethsoft_test` |
+| **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security` | **Pendiente de autorización** | 0% | Desbloqueada tras cierre `GO` de `E1` |
 | **E3** | Módulo `auth` (Login, Sesión, Fuerza Bruta, RBAC) | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E2` |
 | **E4** | Módulo `treasury` (Backend Caja Menor / Egresos) | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E3` |
 | **E5** | Módulo `reporting` (`recibo_egreso.jrxml` + PDF) | `reports-specialist`, `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E4` |
@@ -66,7 +66,39 @@
   6. **Entorno local confirmado:** PostgreSQL `16.3` nativo (`jafethsoft_dev` y `jafethsoft_test` aisladas con `clean-disabled: true` fuera de `test`) + `docker-compose.yml` portable/CI.
 - **Pruebas / Verificaciones ejecutadas:** Verificación local `mvn.cmd -v`, `npm.cmd -v`, `$env:JAVA_HOME`, verificación upstream de ciclo de vida y licencias (Spring Boot, Flyway 11, JasperReports 7.1.1 / OpenPDF 3.x, Node 26 LTS, React 19, Vite, Vitest, ArchUnit 1.5.1, PDFBox 3.0.8), revisión cruzada de contratos por `qa-security`, `database-specialist` y `reports-specialist`, y verificación de integridad `jafeth.mdb`.
 - **Resultado:** **Completado y Aprobado el 2026-11-27** (`DEC-GATE-01: B` Spring Boot `4.1.x`; `DEC-GATE-02: A` JasperReports `7.1.1` + `jasperreports-openpdf:7.1.1`; `DEC-GATE-03: A` Sesión Cookie `HttpOnly` + CSRF + `Argon2id` + `change-password`; `DEC-GATE-04: A` `database/migrations/`).
-- **Commit asociado:** Commit de cierre `E0` (`docs(gate): cerrar Gate técnico E0 con ADR-010, ADR-011 y contratos aprobados de Ola 1`).
+- **Commit asociado:** `24f4e67` (`docs(gate): cerrar Gate técnico E0 con ADR-010, ADR-011 y contratos aprobados de Ola 1`).
+
+### Tarea `E1.1` / `E1.2` / `E1.3` — Entorno Local, Migraciones Flyway `V1`/`V2` y Auditoría QA (Rama `feat/wave1-e1-db-env`)
+- **Identificador:** `E1.1`, `E1.2`, `E1.3`
+- **Objetivo:** Preparar entorno local reproducible sin secretos (`docker-compose.yml`, `.env.example`, `local-setup.md`), implementar migraciones Flyway `V1` y `V2` en `database/migrations/` y ejecutar auditoría independiente QA/Seguridad + verificación `TC-DB-01..06` exclusivamente sobre `jafethsoft_test`.
+- **Agentes responsables:** `devops` (`E1.1`), `database-specialist` (`E1.2`), `qa-security` (`E1.3`), coordinados por `migration-architect`.
+- **Archivos creados:**
+  - `docker-compose.yml`
+  - `.env.example`
+  - `documentation/operations/local-setup.md`
+  - `database/migrations/V1__init_security_and_company.sql`
+  - `database/migrations/V2__create_caja_menor.sql`
+  - `database/tests/e1_verify_tc_db.sql`
+  - `documentation/qa/security-findings.md`
+- **Archivos modificados:** `documentation/implementation/progress.md`, `documentation/implementation/decisions-log.md`.
+- **Decisiones tomadas:**
+  - Trigger `BEFORE UPDATE` (`trg_caja_menor_proteger_inmutabilidad`) en `V2` protege los 9 campos originales y bloquea reactivación/re-anulación (`23514`), omitiendo `BEFORE DELETE` para permitir limpieza determinista en `jafethsoft_test` (`DEC-IMPL-11`).
+  - Remediación inmediata de hallazgos de auditoría QA `SEC-E1-01` (secretos vacíos en `.env.example` para *fail-fast* real) y `SEC-E1-02` (uso de `\password` interactivo en `local-setup.md` §3.2).
+- **Pruebas / Verificaciones ejecutadas:**
+  - Verificación de servicio PostgreSQL local: `postgresql-x64-16` (`Running` en `127.0.0.1:5432`).
+  - Verificación `git check-ignore -v .env` → `.gitignore:5:.env .env` (OK).
+  - Verificación SHA-256 `legacy-vbnet/jafeth.mdb`: `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B` (intacto).
+  - Auditoría estática línea por línea de `qa-security`: **0 Críticos, 0 Altos**, 1 Medio remediado (`SEC-E1-01`), 4 Bajos (1 remediado `SEC-E1-02`, 3 en seguimiento `E2`/`E8`).
+  - **Ejecución real en PostgreSQL `16.3` (`2026-12-02`) sobre `jafethsoft_test` con `jafethsoft_test_user`:**
+    - `V1__init_security_and_company.sql`: **ejecutada sin errores**.
+    - `V2__create_caja_menor.sql`: **ejecutada sin errores**.
+    - `database/tests/e1_verify_tc_db.sql`: **`TC-DB-01` a `TC-DB-06` superadas al 100 %**, salvaguarda confirmada sobre `jafethsoft_test` y finalización limpia con `ROLLBACK` (0 filas residuales en `usuarios` y `caja_menor`). `jafethsoft_dev` no fue modificada.
+- **Resultado:** **Completada y Aprobada (`GO — Gate E1 cerrado el 2026-12-02`).**
+- **Pendientes / Riesgos (seguimiento hacia `E2`/`E8`):**
+  - Reapuntar `JAVA_HOME` en Windows de JDK `11.0.23` a `C:\Program Files\Java\jdk-21` antes de iniciar `E2`.
+  - Verificar `spring.flyway.clean-disabled: true` en `application*.yml` y ejecución limpia de Flyway 11 en `E2` (`QA-E1-05`).
+  - Mantener seguimiento de `SEC-E1-01` (rechazo de placeholders en `AdminBootstrapRunner` en `E3`) y `SEC-E1-03` (rol runtime sin `DELETE` en producción en `E8`).
+- **Commits asociados:** `0d5892c` (`E1.1`), `5f165df` (`E1.2`), `6178c62` (`E1.3`) + commit propuesto de cierre `E1` en `feat/wave1-e1-db-env`.
 
 ---
 

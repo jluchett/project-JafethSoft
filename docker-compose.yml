@@ -1,0 +1,85 @@
+# JafethSoft Web — Alternativa portable de PostgreSQL 16 (Docker local y CI)
+#
+# NOTA OPERATIVA:
+#   - En la estacion local Windows 11 el entorno primario es PostgreSQL 16.3 nativo.
+#     Este archivo NO exige instalar Docker Desktop localmente; se mantiene listo
+#     para portabilidad entre equipos y pipelines de CI.
+#   - CERO secretos hardcodeados: todas las credenciales son obligatorias via .env
+#     (copiar .env.example -> .env y completar todas las variables vacias de secretos).
+#   - Nota Docker Compose v2: Compose valida variables obligatorias al cargar el YAML,
+#     por lo que .env debe definir tanto DB_* como TEST_DB_* antes de ejecutar compose.
+#
+# Comandos habituales (NO destructivos):
+#   - Levantar solo desarrollo:           docker compose up -d
+#   - Levantar desarrollo + pruebas:      docker compose --profile test up -d
+#   - Verificar estado y healthcheck:     docker compose ps
+#   - Detener conservando volumenes:      docker compose down
+#   - PROHIBIDO ejecutar 'docker compose down -v' sobre datos persistentes.
+#
+# Nota de paridad de parche: si se requiere coincidencia exacta de version menor con
+# PostgreSQL 16.3 local, puede fijarse temporalmente 'postgres:16.3-alpine'.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: jafethsoft-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:?Define DB_NAME en .env (ej. jafethsoft_dev)}
+      POSTGRES_USER: ${DB_USER:?Define DB_USER en .env (ej. jafethsoft_dev_user)}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env con una clave segura}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+      TZ: ${TZ:-America/Bogota}
+      PGTZ: ${TZ:-America/Bogota}
+    command:
+      - "postgres"
+      - "-c"
+      - "timezone=America/Bogota"
+      - "-c"
+      - "log_timezone=America/Bogota"
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - jafethsoft_pg_dev_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  postgres-test:
+    image: postgres:16-alpine
+    container_name: jafethsoft-postgres-test
+    profiles:
+      - test
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${TEST_DB_NAME:?Define TEST_DB_NAME en .env (ej. jafethsoft_test)}
+      POSTGRES_USER: ${TEST_DB_USER:?Define TEST_DB_USER en .env (ej. jafethsoft_test_user)}
+      POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:?Define TEST_DB_PASSWORD en .env con una clave segura}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+      TZ: ${TZ:-America/Bogota}
+      PGTZ: ${TZ:-America/Bogota}
+    command:
+      - "postgres"
+      - "-c"
+      - "timezone=America/Bogota"
+      - "-c"
+      - "log_timezone=America/Bogota"
+    ports:
+      - "127.0.0.1:${TEST_DB_PORT:-5433}:5432"
+    volumes:
+      - jafethsoft_pg_test_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  jafethsoft_pg_dev_data:
+    name: jafethsoft_pg_dev_data
+  jafethsoft_pg_test_data:
+    name: jafethsoft_pg_test_data
