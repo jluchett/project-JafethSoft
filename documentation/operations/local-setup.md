@@ -258,6 +258,14 @@ GRANT ALL ON SCHEMA public TO jafethsoft_test_user;
    ```
    Esperado: error `FATAL: permission denied for database "jafethsoft_dev"`.
 
+4. **Verificación de esquema `V1`/`V2` y batería QA (`TC-DB-01` a `TC-DB-06`, exclusivamente sobre `jafethsoft_test`):**
+   ```powershell
+   & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h localhost -p 5432 -U jafethsoft_test_user -d jafethsoft_test -v ON_ERROR_STOP=1 -f database\migrations\V1__init_security_and_company.sql
+   & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h localhost -p 5432 -U jafethsoft_test_user -d jafethsoft_test -v ON_ERROR_STOP=1 -f database\migrations\V2__create_caja_menor.sql
+   & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h localhost -p 5432 -U jafethsoft_test_user -d jafethsoft_test -v ON_ERROR_STOP=1 -f database\tests\e1_verify_tc_db.sql
+   ```
+   *(Nota: `jafethsoft_dev` se mantiene limpia para que Flyway 11 ejecute sus migraciones desde cero al iniciar el backend en `E2`.)*
+
 ---
 
 ## 4. Variables de Entorno, Secretos y Protección de Datos
@@ -311,9 +319,10 @@ Get-Content .env | ForEach-Object {
 
 > **Nota:** En la estación local actual **no** es necesario instalar Docker Desktop. Usa esta sección únicamente en equipos con Docker o runners de CI.
 
-1. Copia `.env.example` a `.env` y asigna contraseñas seguras a **ambas** variables (`DB_PASSWORD` y `TEST_DB_PASSWORD`).
-   - Si usas el perfil `test` en Docker junto con `dev`, configura `TEST_DB_PORT=5433` en `.env` para evitar colisión con el puerto `5432` de `dev`.
+1. Copia `.env.example` a `.env` y asigna contraseñas seguras a **ambas** variables (`DB_PASSWORD` y `TEST_DB_PASSWORD`; ambas se dejan vacías en `.env.example` para activar *fail-fast* si se omite su configuración).
+   - **Importante (`QA-E1-04`):** Si usas el perfil `test` en Docker junto con `dev`, cambia obligatoriamente `TEST_DB_PORT=5433` en `.env` para evitar colisión con el puerto `5432` del servicio `postgres`.
    - Si el equipo ya tiene PostgreSQL nativo escuchando en `5432`, configura `DB_PORT=5434` en `.env`.
+   - **Nota CI (`QA-E1-05`):** En pipelines CI se recomienda fijar la imagen exacta `postgres:16.3-alpine` (o su digest SHA-256) en lugar del tag flotante `postgres:16-alpine` para reproducibilidad estricta.
 2. Levanta únicamente la base de desarrollo (`jafethsoft_dev`):
    ```powershell
    docker compose up -d

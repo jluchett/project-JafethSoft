@@ -1,8 +1,8 @@
 # Registro de Avance y Trazabilidad de Implementación — Ola 1 (Piloto)
 
 **Coordinador:** Arquitecto Principal (`migration-architect`)  
-**Última actualización:** 2026-12-01  
-**Estado global de la Ola 1:** **ETAPA `E1` IMPLEMENTADA Y AUDITADA ESTÁTICAMENTE EN RAMA `feat/wave1-e1-db-env` — PENDIENTE EJECUCIÓN DE `TC-DB-01..06` SOBRE `jafethsoft_test` POR EL PROPIETARIO PARA CERRAR GATE `E1` → `E2`**
+**Última actualización:** 2026-12-02  
+**Estado global de la Ola 1:** **ETAPA `E1` COMPLETADA Y APROBADA (`GO`) EN RAMA `feat/wave1-e1-db-env` — PENDIENTE REVISIÓN DE CIERRE Y AUTORIZACIÓN PARA INICIAR `E2`**
 
 ---
 
@@ -12,8 +12,8 @@
 |---|---|---|---|---:|---|
 | **PLAN** | Planificación detallada Ola 1 | `migration-architect` | **Aprobada** | 100% | Commit `d6041cd` |
 | **E0** | Higiene Git y Gate Técnico (Pre-Código) | `migration-architect`, `database-specialist`, `reports-specialist`, `qa-security` | **Completada y Aprobada** | 100% | Commits `2765de0`, `d6041cd`, `7b050e9`, `24f4e67` |
-| **E1** | Entorno Local y Cimiento PostgreSQL + Flyway | `devops`, `database-specialist`, `qa-security` | **Implementada (pendiente ejecución QA en `jafethsoft_test`)** | 85% | Rama `feat/wave1-e1-db-env`: `E1.1`, `E1.2` y auditoría estática `E1.3` listas; falta aprovisionamiento BD y corrida `e1_verify_tc_db.sql` |
-| **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E1` |
+| **E1** | Entorno Local y Cimiento PostgreSQL + Flyway | `devops`, `database-specialist`, `qa-security` | **Completada y Aprobada (`GO`)** | 100% | Rama `feat/wave1-e1-db-env` (`0d5892c`, `5f165df`, `6178c62` + cierre QA); `V1`, `V2` y `TC-DB-01..06` 100% verdes en `jafethsoft_test` |
+| **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security` | **Pendiente de autorización** | 0% | Desbloqueada tras cierre `GO` de `E1` |
 | **E3** | Módulo `auth` (Login, Sesión, Fuerza Bruta, RBAC) | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E2` |
 | **E4** | Módulo `treasury` (Backend Caja Menor / Egresos) | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E3` |
 | **E5** | Módulo `reporting` (`recibo_egreso.jrxml` + PDF) | `reports-specialist`, `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E4` |
@@ -85,14 +85,20 @@
   - Trigger `BEFORE UPDATE` (`trg_caja_menor_proteger_inmutabilidad`) en `V2` protege los 9 campos originales y bloquea reactivación/re-anulación (`23514`), omitiendo `BEFORE DELETE` para permitir limpieza determinista en `jafethsoft_test` (`DEC-IMPL-11`).
   - Remediación inmediata de hallazgos de auditoría QA `SEC-E1-01` (secretos vacíos en `.env.example` para *fail-fast* real) y `SEC-E1-02` (uso de `\password` interactivo en `local-setup.md` §3.2).
 - **Pruebas / Verificaciones ejecutadas:**
-  - Verificación de servicio PostgreSQL local: `postgresql-x64-16` (`Running` en `127.0.0.1:5432`); conexión sin contraseña rechazada correctamente (`fe_sendauth: no password supplied`), por lo que no se inspeccionó ni creó ninguna BD sin las credenciales del propietario.
+  - Verificación de servicio PostgreSQL local: `postgresql-x64-16` (`Running` en `127.0.0.1:5432`).
   - Verificación `git check-ignore -v .env` → `.gitignore:5:.env .env` (OK).
   - Verificación SHA-256 `legacy-vbnet/jafeth.mdb`: `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B` (intacto).
   - Auditoría estática línea por línea de `qa-security`: **0 Críticos, 0 Altos**, 1 Medio remediado (`SEC-E1-01`), 4 Bajos (1 remediado `SEC-E1-02`, 3 en seguimiento `E2`/`E8`).
-  - **Pruebas `TC-DB-01` a `TC-DB-06` en PostgreSQL `16.3` (`jafethsoft_test`):** **PENDIENTES DE EJECUCIÓN** (script `database/tests/e1_verify_tc_db.sql` listo; requiere que el propietario verifique/cree `jafethsoft_dev` y `jafethsoft_test` con su usuario administrador y ejecute `V1`, `V2` y `e1_verify_tc_db.sql`).
-- **Resultado:** **Implementación y auditoría estática completadas — Gate `E1` en NO-GO temporal hasta ejecutar `TC-DB-01..06` sobre `jafethsoft_test`.**
-- **Pendientes / Riesgos:** Aprovisionamiento de `jafethsoft_dev` y `jafethsoft_test` por el propietario, corrida de `V1`/`V2`/`e1_verify_tc_db.sql` en `jafethsoft_test` y corrección de `JAVA_HOME` a JDK 21 antes de `E2`.
-- **Commits asociados:** Registrados en la rama `feat/wave1-e1-db-env` (`E1.1`, `E1.2`, `E1.3`).
+  - **Ejecución real en PostgreSQL `16.3` (`2026-12-02`) sobre `jafethsoft_test` con `jafethsoft_test_user`:**
+    - `V1__init_security_and_company.sql`: **ejecutada sin errores**.
+    - `V2__create_caja_menor.sql`: **ejecutada sin errores**.
+    - `database/tests/e1_verify_tc_db.sql`: **`TC-DB-01` a `TC-DB-06` superadas al 100 %**, salvaguarda confirmada sobre `jafethsoft_test` y finalización limpia con `ROLLBACK` (0 filas residuales en `usuarios` y `caja_menor`). `jafethsoft_dev` no fue modificada.
+- **Resultado:** **Completada y Aprobada (`GO — Gate E1 cerrado el 2026-12-02`).**
+- **Pendientes / Riesgos (seguimiento hacia `E2`/`E8`):**
+  - Reapuntar `JAVA_HOME` en Windows de JDK `11.0.23` a `C:\Program Files\Java\jdk-21` antes de iniciar `E2`.
+  - Verificar `spring.flyway.clean-disabled: true` en `application*.yml` y ejecución limpia de Flyway 11 en `E2` (`QA-E1-05`).
+  - Mantener seguimiento de `SEC-E1-01` (rechazo de placeholders en `AdminBootstrapRunner` en `E3`) y `SEC-E1-03` (rol runtime sin `DELETE` en producción en `E8`).
+- **Commits asociados:** `0d5892c` (`E1.1`), `5f165df` (`E1.2`), `6178c62` (`E1.3`) + commit propuesto de cierre `E1` en `feat/wave1-e1-db-env`.
 
 ---
 
