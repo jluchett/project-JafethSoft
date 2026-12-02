@@ -2,7 +2,7 @@
 
 **Coordinador:** Arquitecto Principal (`migration-architect`)  
 **Última actualización:** 2026-12-02  
-**Estado global de la Ola 1:** **ETAPA `E1` COMPLETADA Y APROBADA (`GO`) EN RAMA `feat/wave1-e1-db-env` — PENDIENTE REVISIÓN DE CIERRE Y AUTORIZACIÓN PARA INICIAR `E2`**
+**Estado global de la Ola 1:** **ETAPA `E2` EN CURSO — SUBTAREA `E2.1` COMPLETADA, APROBADA (`GO` QA + `DEC-IMPL-13` FLYWAY `12.4.0`) Y COMMITTED EN `feat/wave1-e2-backend-shared` — PENDIENTE AUTORIZACIÓN PARA INICIAR `E2.2`**
 
 ---
 
@@ -12,8 +12,8 @@
 |---|---|---|---|---:|---|
 | **PLAN** | Planificación detallada Ola 1 | `migration-architect` | **Aprobada** | 100% | Commit `d6041cd` |
 | **E0** | Higiene Git y Gate Técnico (Pre-Código) | `migration-architect`, `database-specialist`, `reports-specialist`, `qa-security` | **Completada y Aprobada** | 100% | Commits `2765de0`, `d6041cd`, `7b050e9`, `24f4e67` |
-| **E1** | Entorno Local y Cimiento PostgreSQL + Flyway | `devops`, `database-specialist`, `qa-security` | **Completada y Aprobada (`GO`)** | 100% | Rama `feat/wave1-e1-db-env` (`0d5892c`, `5f165df`, `6178c62` + cierre QA); `V1`, `V2` y `TC-DB-01..06` 100% verdes en `jafethsoft_test` |
-| **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security` | **Pendiente de autorización** | 0% | Desbloqueada tras cierre `GO` de `E1` |
+| **E1** | Entorno Local y Cimiento PostgreSQL + Flyway | `devops`, `database-specialist`, `qa-security` | **Completada y Aprobada (`GO`)** | 100% | Integrada en `main` (`8b0ea52`); `V1`, `V2` y `TC-DB-01..06` 100% verdes en `jafethsoft_test` |
+| **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security` | **En progreso (`E2.1` aprobada `GO`)** | 25% | Rama `feat/wave1-e2-backend-shared`: `E2.1` verificada (`38/38` unitarias/ArchUnit/humo + `2/2` IT en `jafethsoft_test`, 0 AGPL, `QA-E1-05` cerrado en `E2`); pendiente `E2.2`–`E2.4` |
 | **E3** | Módulo `auth` (Login, Sesión, Fuerza Bruta, RBAC) | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E2` |
 | **E4** | Módulo `treasury` (Backend Caja Menor / Egresos) | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E3` |
 | **E5** | Módulo `reporting` (`recibo_egreso.jrxml` + PDF) | `reports-specialist`, `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E4` |
@@ -98,7 +98,28 @@
   - Reapuntar `JAVA_HOME` en Windows de JDK `11.0.23` a `C:\Program Files\Java\jdk-21` antes de iniciar `E2`.
   - Verificar `spring.flyway.clean-disabled: true` en `application*.yml` y ejecución limpia de Flyway 11 en `E2` (`QA-E1-05`).
   - Mantener seguimiento de `SEC-E1-01` (rechazo de placeholders en `AdminBootstrapRunner` en `E3`) y `SEC-E1-03` (rol runtime sin `DELETE` en producción en `E8`).
-- **Commits asociados:** `0d5892c` (`E1.1`), `5f165df` (`E1.2`), `6178c62` (`E1.3`) + commit propuesto de cierre `E1` en `feat/wave1-e1-db-env`.
+- **Commits asociados:** `0d5892c` (`E1.1`), `5f165df` (`E1.2`), `6178c62` (`E1.3`), `88aae68` (evidencia QA y dictamen `GO`), merge en `main` `8b0ea52`.
+
+### Tarea `E2.1` — Bootstrap Maven, Estructura Modular y Pruebas de Compatibilidad (Rama `feat/wave1-e2-backend-shared`)
+- **Identificador:** `E2.1`
+- **Objetivo:** Inicializar `backend/` con Spring Boot `4.1.3` / Java 21 / Maven Wrapper `only-script`, estructura del monolito modular (`shared`, `auth`, `treasury`, `reporting`), configuración de perfiles con `America/Bogota`, manejo de errores RFC 9457 (`ProblemDetail`) y `CorrelationIdFilter`, fuente única Flyway (`database/migrations/`), protecciones `clean-disabled: true` + `SafeTestFlywayCleanGuard`, reglas ArchUnit y prueba de compatibilidad real con JasperReports `7.1.1` / OpenPDF 3.x / Jackson 3+2 / `springdoc-openapi 3.0.3`.
+- **Agentes responsables:** `backend-java` (implementación), `qa-security` (auditoría independiente), `migration-architect` (coordinación, compilación/verificación, integración documental).
+- **Archivos creados (`29` en `backend/`):**
+  - Build y wrapper sin binarios: `backend/pom.xml`, `backend/mvnw`, `backend/mvnw.cmd`, `backend/.mvn/wrapper/maven-wrapper.properties`.
+  - Configuración YAML sin secretos: `backend/src/main/resources/application{,-dev,-prod,-test}.yml`.
+  - Código productivo (`16` clases Java): `JafethSoftApplication.java`, `package-info.java` (`shared`, `auth`, `treasury`, `reporting`), `TimeConfig.java`, `OpenApiConfig.java`, `DomainException.java`, `ResourceNotFoundException.java`, `BusinessConflictException.java`, `ValidationDomainException.java`, `CorrelationIdFilter.java`, `ProblemErrorItem.java`, `GlobalExceptionHandler.java`, `SafeTestFlywayCleanGuard.java`, `TestFlywayMigrationConfig.java`.
+  - Pruebas (`5` clases Java): `ModularArchitectureTest.java`, `StackCompatibilitySmokeTest.java`, `GlobalExceptionHandlerTest.java`, `FlywaySecurityConfigTest.java`, `ApplicationContextAndFlywayIT.java`.
+- **Archivos modificados (documentación):** `documentation/qa/security-findings.md` (§6 auditoría independiente `E2.1`), `documentation/implementation/progress.md`, `documentation/implementation/decisions-log.md` (`DEC-IMPL-13`), `documentation/architecture/decisions.md` (`ADR-011`), `documentation/implementation/phase-2-technical-gate.md`, `documentation/architecture/target-architecture.md`, `documentation/operations/local-setup.md`.
+- **Decisiones tomadas:** `DEC-IMPL-13` (aprobada formalmente por el propietario el `2026-12-02`: adopción de **Flyway `12.4.0`** gestionada por el BOM de Spring Boot `4.1.3` junto con el stack verificado bajo `ADR-011`, Maven Wrapper `3.9.9` `only-script`, y `TestFlywayMigrationConfig` `@Profile("test")`).
+- **Pruebas / Verificaciones ejecutadas (`2026-12-02`):**
+  - `mvn.cmd -B -ntp -f backend/pom.xml clean verify` con Java `21.0.6` y UTF-8: **`BUILD SUCCESS`**:
+    - Surefire: **`38/38` OK** (`StackCompatibilitySmokeTest` `2/2`, `FlywaySecurityConfigTest` `20/20`, `GlobalExceptionHandlerTest` `11/11`, `ModularArchitectureTest` `5/5`).
+    - Failsafe: **`2/2` OK** (`ApplicationContextAndFlywayIT` contra PostgreSQL `16.3` `jafethsoft_test`: Flyway `12.4.0` clean+migrate+idempotencia+validate sobre `database/migrations/`, 5 tablas, semillas exactas `3/4/1/0/0`, `GET /actuator/health` `200 UP`, `GET /v3/api-docs` `200` OpenAPI `3.x`).
+  - `mvn.cmd -B -ntp -f backend/pom.xml dependency:tree` + `license-maven-plugin:add-third-party`: **`177` artefactos verificados, `0` AGPL, `0` iText/lowagie**, coexistencia limpia Jackson 3 (`3.1.8`) + Jackson 2 (`2.21.8`).
+  - Auditoría independiente `qa-security`: **`0` Críticos, `0` Altos, `0` Medios, `2` Bajos no bloqueantes** (`SEC-E2-01`, `SEC-E2-02`, conservados documentados para tratamiento posterior), **`QA-E1-05` cerrado en alcance `E2`**, dictamen **`GO — SUBTAREA E2.1 APROBADA`**.
+  - Integridad legado verificada: SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`.
+- **Resultado:** **Completada y Aprobada (`GO` QA + `DEC-IMPL-13` aprobado por el propietario) — Pendiente autorización para iniciar `E2.2`.**
+- **Commit asociado:** `feat(backend): inicializar esqueleto modular Spring Boot 4.1, Flyway y ArchUnit (E2.1)` en `feat/wave1-e2-backend-shared`.
 
 ---
 

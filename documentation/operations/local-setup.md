@@ -33,7 +33,7 @@
 ### 1.2 Stack de Aplicación Aprobado (`ADR-010`, `ADR-011`)
 
 - **Backend:** Java 21 + Spring Boot **`4.1.x`** + Maven + Spring Security (sesión HTTP stateful con Cookie `HttpOnly; Secure; SameSite=Lax` + CSRF + `Argon2id`) + `springdoc-openapi 3.0.x`.
-- **Base de Datos y Migraciones:** PostgreSQL **`16.3`** (local) / `postgres:16-alpine` (Docker/CI) + **Flyway 11** (`flyway-core` + `flyway-database-postgresql`). Fuente única de scripts SQL: **`database/migrations/`** (`DEC-GATE-04: Opción A`).
+- **Base de Datos y Migraciones:** PostgreSQL **`16.3`** (local) / `postgres:16-alpine` (Docker/CI) + **Flyway `12.x`** (gestionada por BOM de Spring Boot `4.1.3`, **`v12.4.0`**, Apache 2.0; `spring-boot-starter-flyway` + `flyway-database-postgresql`; aprobada en `DEC-IMPL-13`). Fuente única de scripts SQL: **`database/migrations/`** (`DEC-GATE-04: Opción A`).
 - **Reportes PDF:** **JasperReports `7.1.1`** + `jasperreports-openpdf:7.1.1` (**OpenPDF 3.x**, 0 dependencias AGPL) + Font Extensions `Liberation Sans` / `Liberation Sans Narrow`.
 - **Frontend:** **React 19** + Vite + TypeScript + Bootstrap **5.3** + Vitest / React Testing Library.
 - **Zona horaria oficial:** **`America/Bogota`** (`UTC-05:00`) en PostgreSQL, JVM y aplicación.
@@ -264,7 +264,7 @@ GRANT ALL ON SCHEMA public TO jafethsoft_test_user;
    & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h localhost -p 5432 -U jafethsoft_test_user -d jafethsoft_test -v ON_ERROR_STOP=1 -f database\migrations\V2__create_caja_menor.sql
    & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h localhost -p 5432 -U jafethsoft_test_user -d jafethsoft_test -v ON_ERROR_STOP=1 -f database\tests\e1_verify_tc_db.sql
    ```
-   *(Nota: `jafethsoft_dev` se mantiene limpia para que Flyway 11 ejecute sus migraciones desde cero al iniciar el backend en `E2`.)*
+   *(Nota: `jafethsoft_dev` se mantiene limpia para que Flyway `12.4.0` ejecute sus migraciones desde cero al iniciar el backend en `E2`.)*
 
 ---
 
