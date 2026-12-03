@@ -122,6 +122,26 @@ class MoneyFormatterTest {
     }
 
     @Test
+    void shouldEmitAsciiDigitsEvenUnderNonLatinNumberingSystemLocale() {
+        Locale previousDefault = Locale.getDefault();
+        Locale previousFormat = Locale.getDefault(Locale.Category.FORMAT);
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ar-EG-u-nu-arab"));
+
+            String plainFormatted = moneyFormatter.formatearNumeroSinDecimales(new BigDecimal("1500.50"));
+            String copFormatted = moneyFormatter.formatearCopSinDecimales(new BigDecimal("1500.50"));
+
+            assertThat(plainFormatted).isEqualTo("1.501");
+            assertThat(copFormatted).isEqualTo("$ 1.501");
+            assertThat(plainFormatted).matches("[0-9.]+");
+            assertThat(copFormatted).matches("\\$ [0-9.]+");
+        } finally {
+            Locale.setDefault(previousDefault);
+            Locale.setDefault(Locale.Category.FORMAT, previousFormat);
+        }
+    }
+
+    @Test
     void shouldRejectNullAmountWithValidationDomainExceptionOnAllMethods() {
         assertThatThrownBy(() -> moneyFormatter.redondearVisual(null))
                 .isInstanceOf(ValidationDomainException.class)

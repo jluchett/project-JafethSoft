@@ -1,9 +1,9 @@
 # Registro Independiente de Hallazgos de Seguridad y QA — JafethSoft Web
 
 **Responsable independiente:** Especialista de QA y Seguridad (`qa-security`)  
-**Última actualización:** 2026-12-02  
-**Etapa actual:** Ola 1 (Piloto) — **Cierre de Subtarea `E2.2` (Servicios transversales `shared`, remediaciones `SEC-E2-01`/`SEC-E2-02` y documentación `module-shared.md` en `feat/wave1-e2-backend-shared`)** *(secciones históricas de `E1` y `E2.1` preservadas en §1–§6)*  
-**Ramas auditadas:** `feat/wave1-e1-db-env` (`E1`), `feat/wave1-e2-backend-shared` (`E2.1`, `E2.2`)  
+**Última actualización:** 2026-12-03  
+**Etapa actual:** Ola 1 (Piloto) — **Cierre de Subtarea `E2.3` (Pruebas de integración reales en PostgreSQL `16.3` `jafethsoft_test`: `ConsecutiveServiceIT`, `BogotaTimeAndPrecisionIT` y remediación `QA-E2-03` en `feat/wave1-e2-backend-shared`)** *(secciones históricas de `E1`, `E2.1` y `E2.2` preservadas en §1–§7)*  
+**Ramas auditadas:** `feat/wave1-e1-db-env` (`E1`), `feat/wave1-e2-backend-shared` (`E2.1`, `E2.2`, `E2.3`)  
 **Referencias vinculantes:**
 - [test-plan.md](test-plan.md) (`TC-DB-01` a `TC-DB-06`, §5 Criterios de Bloqueo)
 - [postgresql-target-model.md](../architecture/postgresql-target-model.md)
@@ -230,7 +230,7 @@
   1. En la línea 90, `formatearMagnitudEntera` construye `DecimalFormatSymbols symbols = new DecimalFormatSymbols();` sin pasar un `Locale` explícito, y luego fija `groupingSeparator = '.'` y `decimalSeparator = ','`.
   2. Aunque esto garantiza separadores consistentes bajo locales latinos (`es-CO`, `en-US`, `fr-FR`, probados en `MoneyFormatterTest`), el constructor sin argumentos hereda `zeroDigit` de `Locale.getDefault(Locale.Category.FORMAT)`. Si la JVM arrancara con un locale de numeración no latina (p. ej. `Locale.forLanguageTag("ar-EG-u-nu-arab")`), `formatter.format(...)` emitiría dígitos arábigo-índicos (`٤٥.٠٠٠`) en lugar de dígitos ASCII (`45.000`).
 - **Recomendación:** Instanciar `DecimalFormatSymbols.getInstance(Locale.ROOT)` (o `new DecimalFormatSymbols(Locale.ROOT)`) para garantizar dígitos latinos `'0'-'9'` y total independencia real del `Locale` del SO/JVM.
-- **Estado:** **Abierto — Backlog no bloqueante (`E2.3` o mantenimiento posterior)**.
+- **Estado:** **Remediado y verificado en `E2.3`** *(ver §8.2)*.
 
 #### `QA-E2-04` — Reglas gramaticales de singular (`1`) y preposición `"DE"` en múltiplos de millón solo aplican al sufijo por defecto `"PESOS M/L"`
 - **Severidad:** **Baja** *(Caso borde de extensibilidad `PD-05` — no bloqueante)*
@@ -263,3 +263,61 @@
   1. **`TC-CON-02` (Concurrencia real `>= 20` hilos en PostgreSQL `16.3` `jafethsoft_test`):** Validar con `ExecutorService` + `CountDownLatch` sobre `ConsecutiveService.obtenerSiguienteDefinitivo` que 20 transacciones simultáneas obtienen exactamente 20 consecutivos contiguos sin duplicados ni huecos bajo `SELECT ... FOR UPDATE` y `SET LOCAL lock_timeout = '5s'`, verificando además rechazo (`IllegalTransactionStateException`) al invocar `obtenerSiguienteDefinitivo` sin transacción activa (`Propagation.MANDATORY`).
   2. **`TC-CON-03` (`Rollback` sin huecos en PostgreSQL `16.3` `jafethsoft_test`):** Inducir excepción controlada después de `obtenerSiguienteDefinitivo` dentro de `@Transactional` y verificar que `control_consecutivos.ultimo_numero` no avanza y que la siguiente transacción válida recibe el número exacto sin huecos fantasma.
   3. **`TC-MON-03` (Borde de medianoche `America/Bogota` en PostgreSQL `16.3`):** Verificar con `Clock` fijado en `2026-11-27T23:30:00-05:00` (`2026-11-28T04:30:00Z` UTC) que la persistencia `TIMESTAMPTZ` y el filtrado por fecha de negocio en `America/Bogota` asignan correctamente el día `2026-11-27` (y no `2026-11-28`), junto con verificación en BD de almacenamiento `NUMERIC(14,2)` sin mutación al aplicar `MoneyFormatter` (`HALF_UP`).
+
+---
+
+## 8. Auditoría Independiente — Subtarea `E2.3` (Pruebas de Integración Reales en PostgreSQL `16.3` `jafethsoft_test` y Remediación `QA-E2-03`)
+
+**Fecha de auditoría independiente:** `2026-12-03`  
+**Rama auditada:** `feat/wave1-e2-backend-shared`  
+**Alcance:** Remediación `QA-E2-03` en `MoneyFormatter` + prueba de regresión bajo sistema numérico no latino, conservación intacta de `NumberToWordsService` (`QA-E2-04` abierto para `E5`), suites de integración Failsafe reales contra PostgreSQL `16.3` (`jafethsoft_test`) `ConsecutiveServiceIT` y `BogotaTimeAndPrecisionIT`, actualización de `documentation/implementation/module-shared.md` y verificación de evidencia real `mvn clean verify` (`140/140`), secretos e integridad del legado.
+
+### 8.1 Resumen Ejecutivo y Tabla de Alcance Auditado (`E2.3`)
+
+| Dimensión / Artefacto Auditado | Criterio Verificado (`ADR-007`, `ADR-008`, `CMP-04`, `CMP-11`, `test-plan.md`) | Resultado Independiente | Evidencia Verificada |
+|---|---|---|---|
+| **Remediación `QA-E2-03`** — [MoneyFormatter.java](../../backend/src/main/java/com/jafethsoft/shared/application/MoneyFormatter.java#L90-L99), [MoneyFormatterTest.java](../../backend/src/test/java/com/jafethsoft/shared/application/MoneyFormatterTest.java#L124-L142) | Reemplazo de `new DecimalFormatSymbols()` por `DecimalFormatSymbols.getInstance(Locale.ROOT)` manteniendo separadores `'.'` / `','` (dígitos ASCII `'0'..'9'`, *stateless* y *thread-safe*); prueba de regresión fijando `ar-EG-u-nu-arab` con validación exacta (`"1.501"`, `"$ 1.501"`, regex ASCII) y restauración de `Locale` default y `Locale.Category.FORMAT` en `finally` | **APROBADO (CERRADO)** | `git diff` + inspección línea por línea + `MoneyFormatterTest` (`25/25`, +1 test dedicado) |
+| **Conservación de `QA-E2-04` (Alcance `E5`)** — [NumberToWordsService.java](../../backend/src/main/java/com/jafethsoft/shared/application/NumberToWordsService.java) | Confirmar que `NumberToWordsService.java` no fue modificado en `E2.3`, preservando `QA-E2-04` abierto en backlog vinculado a `PD-05` para `E5` según instrucción explícita del propietario | **APROBADO** | `git status --short` y `git diff --stat` (0 cambios en `NumberToWordsService.java`); `NumberToWordsServiceTest` (`56/56`) |
+| **Integración Consecutivos (`TC-CON-01`, `TC-CON-02`, `TC-CON-03`, `Propagation.MANDATORY`, bloqueo `FOR UPDATE`)** — [ConsecutiveServiceIT.java](../../backend/src/test/java/com/jafethsoft/shared/integration/ConsecutiveServiceIT.java) | Sin `@Transactional` en clase ni métodos; Hikari `maximum-pool-size=25` (`>= 20`); verificación `current_database() = 'jafethsoft_test'` + limpieza determinista `@BeforeEach`/`@AfterAll` vía `SafeTestFlywayCleanGuard`; `TC-CON-01` (3 lecturas provisionales `101` sin alterar `100` + `INGRESO` `EDA1`); `TC-CON-02` (`20` hilos simultáneos con `readyLatch`/`startLatch` + `PROPAGATION_REQUIRES_NEW`, conjunto exacto `{101..120}`, `0` duplicados/huecos, `ultimo_numero=120`, `updated_at` avanzado); `TC-CON-03` (`rollback` tras `101` deja `ultimo_numero=100` y siguiente TX recibe `101`); rechazo real `IllegalTransactionStateException` fuera de transacción (`Propagation.MANDATORY`); serialización pesimista determinista `FOR UPDATE` entre TX A (mantiene bloqueo `250 ms < 5s`) y TX B (bloqueada hasta `commit` de A, recibe `102`) | **APROBADO** | Inspección línea por línea + ejecución real Failsafe en PostgreSQL `16.3` `jafethsoft_test` (`ConsecutiveServiceIT` `5/5`, `2.890 s`) |
+| **Integración Zona Horaria `America/Bogota` y Precisión `NUMERIC(14,2)` (`TC-MON-03`, `TC-MON-01`)** — [BogotaTimeAndPrecisionIT.java](../../backend/src/test/java/com/jafethsoft/shared/integration/BogotaTimeAndPrecisionIT.java) | Sin `@Transactional` en clase ni métodos; validación `current_database() = 'jafethsoft_test'` + limpieza `@BeforeEach`/`@AfterAll`; usuario sintético sin secretos reales (`{noop}` + 60×`'x'`); SQL 100 % parametrizado; `TC-MON-03`: `SHOW TIMEZONE = America/Bogota`, `Clock`/`ZoneId` en `America/Bogota`, `2026-11-27T23:30:00-05:00` == `2026-11-28T04:30:00Z`, rangos semiabiertos `[inicio, fin)` retornan `1` fila en `2026-11-27` (`23:30-05:00`) y `0` en `2026-11-28`; `TC-MON-01`: `1500.49`, `1500.50`, `1002.50`, `1501.50` persistidos y leídos con `scale == 2` exacto sin mutación tras formateo `HALF_UP` (`$ 1.500`, `$ 1.501`, `$ 1.003`, `$ 1.502`) y `letras` RAE coherentes | **APROBADO** | Inspección línea por línea + ejecución real Failsafe en PostgreSQL `16.3` `jafethsoft_test` (`BogotaTimeAndPrecisionIT` `2/2`, `2.449 s`) |
+| **Documentación Técnica** — [module-shared.md](../implementation/module-shared.md) | Actualizada a `E2.1 + E2.2 + E2.3`: remediación `QA-E2-03` documentada en §2.2 y §4, y trazabilidad completa `TC-CON-01..03`, `TC-MON-01`, `TC-MON-03` en §5 coherente con el código y suites ejecutadas | **APROBADO** | Inspección línea por línea + `git diff` |
+| **Evidencia Real `mvn clean verify`, Alcance, Secretos y Legado** | Surefire `131/131` + Failsafe `9/9` = **`140/140` OK** (`BUILD SUCCESS`, `45.329 s`, Java `21.0.6`, PG `16.3` `jafethsoft_test`); `0` secretos reales; `0` cambios fuera de alcance (`backend/pom.xml`, `database/`, `legacy-vbnet/` intactos); SHA-256 `legacy-vbnet/jafeth.mdb` intacto | **APROBADO** | Log real `mvn clean verify` (`2026-12-03T12:24:03-05:00`) + `git status --short` + escaneo regex de secretos + `Get-FileHash` (`3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`) |
+
+### 8.2 Evidencia de Cierre Verificado de `QA-E2-03` y Estado de `QA-E2-04`
+
+1. **`QA-E2-03` — CERRADO Y VERIFICADO EN `E2.3`:**
+   - **Código auditado:** [MoneyFormatter.java](../../backend/src/main/java/com/jafethsoft/shared/application/MoneyFormatter.java#L90-L99) sustituye `new DecimalFormatSymbols()` por `DecimalFormatSymbols.getInstance(Locale.ROOT)` manteniendo `groupingSeparator = '.'` y `decimalSeparator = ','`, garantizando `zeroDigit = '0'` (dígitos ASCII `'0'..'9'`) independientemente del `Locale` del SO/JVM y preservando ejecución 100 % *stateless* y *thread-safe*.
+   - **Prueba de regresión verificada:** [MoneyFormatterTest.java](../../backend/src/test/java/com/jafethsoft/shared/application/MoneyFormatterTest.java#L124-L142) (`shouldEmitAsciiDigitsEvenUnderNonLatinNumberingSystemLocale`) aplica temporalmente `Locale.forLanguageTag("ar-EG-u-nu-arab")`, verifica `"1.501"` / `"$ 1.501"` y patrones `[0-9.]+` / `\$ [0-9.]+`, y restaura tanto `Locale.getDefault()` como `Locale.getDefault(Locale.Category.FORMAT)` en bloque `finally`.
+2. **`QA-E2-04` — CONSERVADO ABIERTO EN BACKLOG PARA `E5` (`PD-05`):**
+   - Confirmado que [NumberToWordsService.java](../../backend/src/main/java/com/jafethsoft/shared/application/NumberToWordsService.java) permaneció sin cambios en `E2.3`; el hallazgo Bajo `QA-E2-04` permanece abierto en §7.3 para su eventual atención junto a `PD-05` antes de `E5`.
+
+### 8.3 Bitácora de Hallazgos de Seguridad y Calidad (`E2.3`)
+
+- **Hallazgos Críticos (Bloqueantes absolutos):** **0**
+- **Hallazgos Altos (Bloqueantes):** **0**
+- **Hallazgos Medios:** **0**
+- **Hallazgos Bajos nuevos en `E2.3`:** **0** *(remediado y cerrado `QA-E2-03`; se mantiene abierto únicamente `QA-E2-04` de `E2.2` en backlog para `E5`)*
+
+#### Nota Informativa de Trazabilidad para `E4` (Sin Hallazgo)
+- Conforme a [test-plan.md](test-plan.md) §4.2–§4.3, `E2.3` cierra completamente el alcance del módulo `shared` en `TC-CON-01`, `TC-CON-02`, `TC-CON-03`, `TC-MON-01` y `TC-MON-03` contra PostgreSQL `16.3` (`jafethsoft_test`). La verificación a nivel HTTP/servicio de negocio (`EgresoService` con `Clock.fixed(...)` para `TC-MON-03`, concurrencia HTTP 20 hilos de `TC-CON-02` y flujo provisional vs. definitivo `TC-CON-04`) corresponde por diseño a la Etapa **`E4`** (`treasury`), sin impacto ni pendiente alguno para `E2`.
+
+### 8.4 Dictamen Formal — Subtarea `E2.3`
+
+- **Suite real verificada (`mvn clean verify`, `2026-12-03T12:24:03-05:00`, `BUILD SUCCESS` en `45.329 s`, Java `21.0.6`, Spring Boot `4.1.3`, PostgreSQL `16.3` `jafethsoft_test`):**
+  - **Surefire (`131/131` OK; `0` fallos, `0` errores, `0` omitidos):**
+    - `StackCompatibilitySmokeTest`: `2/2`
+    - `ConsecutiveServiceTest`: `9/9`
+    - `MoneyFormatterTest`: `25/25`
+    - `NumberToWordsServiceTest`: `56/56`
+    - `FlywaySecurityConfigTest`: `22/22`
+    - `GlobalExceptionHandlerTest`: `12/12`
+    - `ModularArchitectureTest`: `5/5`
+  - **Failsafe (`9/9` OK; `0` fallos, `0` errores, `0` omitidos):**
+    - `ApplicationContextAndFlywayIT`: `2/2`
+    - `BogotaTimeAndPrecisionIT`: `2/2`
+    - `ConsecutiveServiceIT`: `5/5`
+  - **Total verificado:** **`140/140` OK**.
+- **Hallazgos bloqueantes (`Crítica` / `Alta`):** **0** (`0` Críticos, `0` Altos, `0` Medios, `0` Bajos nuevos; `QA-E2-03` cerrado y verificado; `QA-E2-04` trazado en backlog para `E5`).
+- **Integridad de alcance, secretos y legado:** Cambios estrictamente acotados a `MoneyFormatter.java`, `MoneyFormatterTest.java`, `ConsecutiveServiceIT.java`, `BogotaTimeAndPrecisionIT.java`, `documentation/implementation/module-shared.md` y `documentation/qa/security-findings.md`; `0` secretos reales; `backend/pom.xml`, `database/` y `legacy-vbnet/` intactos; SHA-256 de `legacy-vbnet/jafeth.mdb` verificado (`3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`).
+- **Dictamen Formal de Subtarea `E2.3`:** **`GO — SUBTAREA E2.3 APROBADA`**.
+- **Siguiente paso habilitado:** Únicamente resta el cierre formal del **Gate `E2.4`** (consolidación de evidencia de etapa `E2` y verificación final de salida) antes de someter **`E2`** a integración.
