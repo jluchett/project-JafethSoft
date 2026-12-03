@@ -1,8 +1,8 @@
 # Registro de Avance y Trazabilidad de Implementación — Ola 1 (Piloto)
 
 **Coordinador:** Arquitecto Principal (`migration-architect`)  
-**Última actualización:** 2026-12-02  
-**Estado global de la Ola 1:** **ETAPA `E1` COMPLETADA Y APROBADA (`GO`) EN RAMA `feat/wave1-e1-db-env` — PENDIENTE REVISIÓN DE CIERRE Y AUTORIZACIÓN PARA INICIAR `E2`**
+**Última actualización:** 2026-12-03  
+**Estado global de la Ola 1:** **ETAPA `E2` COMPLETADA, APROBADA (`GO` QA + SIGN-OFF PROPIETARIO `2026-12-03`) E INTEGRADA EN `main` — PENDIENTE AUTORIZACIÓN EXPLÍCITA PARA INICIAR `E3`**
 
 ---
 
@@ -12,9 +12,9 @@
 |---|---|---|---|---:|---|
 | **PLAN** | Planificación detallada Ola 1 | `migration-architect` | **Aprobada** | 100% | Commit `d6041cd` |
 | **E0** | Higiene Git y Gate Técnico (Pre-Código) | `migration-architect`, `database-specialist`, `reports-specialist`, `qa-security` | **Completada y Aprobada** | 100% | Commits `2765de0`, `d6041cd`, `7b050e9`, `24f4e67` |
-| **E1** | Entorno Local y Cimiento PostgreSQL + Flyway | `devops`, `database-specialist`, `qa-security` | **Completada y Aprobada (`GO`)** | 100% | Rama `feat/wave1-e1-db-env` (`0d5892c`, `5f165df`, `6178c62` + cierre QA); `V1`, `V2` y `TC-DB-01..06` 100% verdes en `jafethsoft_test` |
-| **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security` | **Pendiente de autorización** | 0% | Desbloqueada tras cierre `GO` de `E1` |
-| **E3** | Módulo `auth` (Login, Sesión, Fuerza Bruta, RBAC) | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E2` |
+| **E1** | Entorno Local y Cimiento PostgreSQL + Flyway | `devops`, `database-specialist`, `qa-security` | **Completada y Aprobada (`GO`)** | 100% | Integrada en `main` (`8b0ea52`); `V1`, `V2` y `TC-DB-01..06` 100% verdes en `jafethsoft_test` |
+| **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security`, `migration-architect` | **Completada y Aprobada (`GO`)** | 100% | Rama `feat/wave1-e2-backend-shared` (`bbf8e60` `E2.1`, `3efcd7d` `E2.2`, `0acbd30` `E2.3` + cierre `E2.4`): `131/131` Surefire + `9/9` Failsafe = `140/140` OK en PG `16.3`, `0` AGPL, `0` secretos, legado intacto, dictamen `GO` (`security-findings.md` §9) |
+| **E3** | Módulo `auth` (Login, Sesión, Fuerza Bruta, RBAC) | `backend-java`, `qa-security` | **Pendiente de autorización** | 0% | Desbloqueada tras cierre `GO` de `E2` (sin iniciar hasta aprobación explícita del propietario) |
 | **E4** | Módulo `treasury` (Backend Caja Menor / Egresos) | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E3` |
 | **E5** | Módulo `reporting` (`recibo_egreso.jrxml` + PDF) | `reports-specialist`, `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E4` |
 | **E6** | Frontend Plataforma Base, Sistema Visual y Auth | `frontend-uiux`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E0` y `E3` |
@@ -98,7 +98,89 @@
   - Reapuntar `JAVA_HOME` en Windows de JDK `11.0.23` a `C:\Program Files\Java\jdk-21` antes de iniciar `E2`.
   - Verificar `spring.flyway.clean-disabled: true` en `application*.yml` y ejecución limpia de Flyway 11 en `E2` (`QA-E1-05`).
   - Mantener seguimiento de `SEC-E1-01` (rechazo de placeholders en `AdminBootstrapRunner` en `E3`) y `SEC-E1-03` (rol runtime sin `DELETE` en producción en `E8`).
-- **Commits asociados:** `0d5892c` (`E1.1`), `5f165df` (`E1.2`), `6178c62` (`E1.3`) + commit propuesto de cierre `E1` en `feat/wave1-e1-db-env`.
+- **Commits asociados:** `0d5892c` (`E1.1`), `5f165df` (`E1.2`), `6178c62` (`E1.3`), `88aae68` (evidencia QA y dictamen `GO`), merge en `main` `8b0ea52`.
+
+### Tarea `E2.1` — Bootstrap Maven, Estructura Modular y Pruebas de Compatibilidad (Rama `feat/wave1-e2-backend-shared`)
+- **Identificador:** `E2.1`
+- **Objetivo:** Inicializar `backend/` con Spring Boot `4.1.3` / Java 21 / Maven Wrapper `only-script`, estructura del monolito modular (`shared`, `auth`, `treasury`, `reporting`), configuración de perfiles con `America/Bogota`, manejo de errores RFC 9457 (`ProblemDetail`) y `CorrelationIdFilter`, fuente única Flyway (`database/migrations/`), protecciones `clean-disabled: true` + `SafeTestFlywayCleanGuard`, reglas ArchUnit y prueba de compatibilidad real con JasperReports `7.1.1` / OpenPDF 3.x / Jackson 3+2 / `springdoc-openapi 3.0.3`.
+- **Agentes responsables:** `backend-java` (implementación), `qa-security` (auditoría independiente), `migration-architect` (coordinación, compilación/verificación, integración documental).
+- **Archivos creados (`29` en `backend/`):**
+  - Build y wrapper sin binarios: `backend/pom.xml`, `backend/mvnw`, `backend/mvnw.cmd`, `backend/.mvn/wrapper/maven-wrapper.properties`.
+  - Configuración YAML sin secretos: `backend/src/main/resources/application{,-dev,-prod,-test}.yml`.
+  - Código productivo (`16` clases Java): `JafethSoftApplication.java`, `package-info.java` (`shared`, `auth`, `treasury`, `reporting`), `TimeConfig.java`, `OpenApiConfig.java`, `DomainException.java`, `ResourceNotFoundException.java`, `BusinessConflictException.java`, `ValidationDomainException.java`, `CorrelationIdFilter.java`, `ProblemErrorItem.java`, `GlobalExceptionHandler.java`, `SafeTestFlywayCleanGuard.java`, `TestFlywayMigrationConfig.java`.
+  - Pruebas (`5` clases Java): `ModularArchitectureTest.java`, `StackCompatibilitySmokeTest.java`, `GlobalExceptionHandlerTest.java`, `FlywaySecurityConfigTest.java`, `ApplicationContextAndFlywayIT.java`.
+- **Archivos modificados (documentación):** `documentation/qa/security-findings.md` (§6 auditoría independiente `E2.1`), `documentation/implementation/progress.md`, `documentation/implementation/decisions-log.md` (`DEC-IMPL-13`), `documentation/architecture/decisions.md` (`ADR-011`), `documentation/implementation/phase-2-technical-gate.md`, `documentation/architecture/target-architecture.md`, `documentation/operations/local-setup.md`.
+- **Decisiones tomadas:** `DEC-IMPL-13` (aprobada formalmente por el propietario el `2026-12-02`: adopción de **Flyway `12.4.0`** gestionada por el BOM de Spring Boot `4.1.3` junto con el stack verificado bajo `ADR-011`, Maven Wrapper `3.9.9` `only-script`, y `TestFlywayMigrationConfig` `@Profile("test")`).
+- **Pruebas / Verificaciones ejecutadas (`2026-12-02`):**
+  - `mvn.cmd -B -ntp -f backend/pom.xml clean verify` con Java `21.0.6` y UTF-8: **`BUILD SUCCESS`**:
+    - Surefire: **`38/38` OK** (`StackCompatibilitySmokeTest` `2/2`, `FlywaySecurityConfigTest` `20/20`, `GlobalExceptionHandlerTest` `11/11`, `ModularArchitectureTest` `5/5`).
+    - Failsafe: **`2/2` OK** (`ApplicationContextAndFlywayIT` contra PostgreSQL `16.3` `jafethsoft_test`: Flyway `12.4.0` clean+migrate+idempotencia+validate sobre `database/migrations/`, 5 tablas, semillas exactas `3/4/1/0/0`, `GET /actuator/health` `200 UP`, `GET /v3/api-docs` `200` OpenAPI `3.x`).
+  - `mvn.cmd -B -ntp -f backend/pom.xml dependency:tree` + `license-maven-plugin:add-third-party`: **`177` artefactos verificados, `0` AGPL, `0` iText/lowagie**, coexistencia limpia Jackson 3 (`3.1.8`) + Jackson 2 (`2.21.8`).
+  - Auditoría independiente `qa-security`: **`0` Críticos, `0` Altos, `0` Medios, `2` Bajos no bloqueantes** (`SEC-E2-01`, `SEC-E2-02`, conservados documentados para tratamiento posterior), **`QA-E1-05` cerrado en alcance `E2`**, dictamen **`GO — SUBTAREA E2.1 APROBADA`**.
+  - Integridad legado verificada: SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`.
+- **Resultado:** **Completada y Aprobada (`GO` QA + `DEC-IMPL-13` aprobado por el propietario) — Pendiente autorización para iniciar `E2.2`.**
+- **Commit asociado:** `bbf8e60` (`feat(backend): inicializar esqueleto modular Spring Boot 4.1, Flyway y ArchUnit (E2.1)`) en `feat/wave1-e2-backend-shared`.
+
+### Tarea `E2.2` — Servicios Transversales en `shared`, Remediaciones `SEC-E2-01`/`SEC-E2-02` y `module-shared.md` (Rama `feat/wave1-e2-backend-shared`)
+- **Identificador:** `E2.2`
+- **Objetivo:** Implementar `ConsecutiveService` (`SELECT ... FOR UPDATE`, `SET LOCAL lock_timeout = '5s'`, `Propagation.MANDATORY`), `MoneyFormatter` (`HALF_UP` sin mutar `BigDecimal(2)`) y `NumberToWordsService` (ortografía RAE UTF-8 corregida, hasta `999.999.999.999`, sufijo configurable), remediar `SEC-E2-01` y `SEC-E2-02`, crear pruebas unitarias y documentar el módulo en `documentation/implementation/module-shared.md`.
+- **Agentes responsables:** `backend-java` (implementación y pruebas unitarias), `qa-security` (auditoría independiente), `migration-architect` (coordinación, verificación Maven y consolidación documental).
+- **Archivos creados (`13`):**
+  - Dominio puro (`shared/domain`): `TipoDocumento.java`, `ConsecutivoEstado.java`, `ConsecutivoProvisional.java`, `ConsecutivoAsignado.java`, `ConsecutiveControlPort.java`.
+  - Persistencia JDBC parametrizada (`shared/infrastructure/persistence`): `JdbcConsecutiveControlRepository.java`.
+  - Servicios (`shared/application`): `ConsecutiveService.java`, `MoneyFormatter.java`, `NumberToWordsService.java`.
+  - Pruebas unitarias (`shared/application`): `MoneyFormatterTest.java`, `NumberToWordsServiceTest.java`, `ConsecutiveServiceTest.java`.
+  - Documentación técnica: `documentation/implementation/module-shared.md`.
+- **Archivos modificados (`6`):**
+  - Remediaciones `SEC-E2-01` y `SEC-E2-02` + regresión: `SafeTestFlywayCleanGuard.java`, `GlobalExceptionHandler.java`, `FlywaySecurityConfigTest.java`, `GlobalExceptionHandlerTest.java`.
+  - Documentación: `documentation/qa/security-findings.md` (§7 auditoría independiente `E2.2` + cierre `SEC-E2-01`/`SEC-E2-02`), `documentation/implementation/progress.md`.
+- **Pruebas / Verificaciones ejecutadas (`2026-12-02`):**
+  - `mvn.cmd -B -ntp -f backend/pom.xml clean verify` (Oracle JDK `21.0.6`, UTF-8, `America/Bogota`): **`BUILD SUCCESS` (`23.460 s`)**:
+    - Surefire: **`130/130` OK** (`StackCompatibilitySmokeTest` `2`, `ConsecutiveServiceTest` `9`, `MoneyFormatterTest` `24`, `NumberToWordsServiceTest` `56`, `FlywaySecurityConfigTest` `22`, `GlobalExceptionHandlerTest` `12`, `ModularArchitectureTest` `5`).
+    - Failsafe: **`2/2` OK** (`ApplicationContextAndFlywayIT` contra PostgreSQL `16.3` `jafethsoft_test`).
+  - Auditoría independiente `qa-security`: **`0` Críticos, `0` Altos, `0` Medios, `2` Bajos no bloqueantes** (`QA-E2-03`, `QA-E2-04`), **`SEC-E2-01` y `SEC-E2-02` cerrados**, dictamen **`GO — SUBTAREA E2.2 APROBADA`**.
+  - Integridad legado verificada: `legacy-vbnet/` sin cambios; SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`; `0` secretos.
+- **Resultado:** **Completada, Aprobada (`GO`) y Committed en `feat/wave1-e2-backend-shared`.**
+- **Commit asociado:** `3efcd7d` (`feat(shared): implementar ConsecutiveService, MoneyFormatter y NumberToWordsService (E2.2)`).
+
+### Tarea `E2.3` — Pruebas de Integración Reales en PostgreSQL `16.3` (`ConsecutiveServiceIT`, `BogotaTimeAndPrecisionIT`) y Remediación `QA-E2-03` (Rama `feat/wave1-e2-backend-shared`)
+- **Identificador:** `E2.3`
+- **Objetivo:** Verificar contra PostgreSQL `16.3` real (`jafethsoft_test`) la consulta provisional (`TC-CON-01`), concurrencia multi-hilo con `20` hilos simultáneos bajo `SELECT ... FOR UPDATE` (`TC-CON-02`), `rollback` inducido sin huecos fantasma (`TC-CON-03`), rechazo `Propagation.MANDATORY` fuera de transacción, serialización pesimista `FOR UPDATE`, precisión `NUMERIC(14,2)` intacta vs `HALF_UP` (`TC-MON-01`) y borde de medianoche `America/Bogota` (`TC-MON-03`); además remediar `QA-E2-03` (`Locale.ROOT` en `MoneyFormatter`) conservando `QA-E2-04` para `E5`.
+- **Agentes responsables:** `backend-java` (implementación de remediación y suites `*IT.java`), `qa-security` (auditoría independiente), `migration-architect` (ejecución `mvn clean verify` con Java 21, verificación y consolidación documental).
+- **Archivos creados (`2`):**
+  - `backend/src/test/java/com/jafethsoft/shared/integration/ConsecutiveServiceIT.java` (`5` pruebas reales Failsafe en PostgreSQL `16.3`)
+  - `backend/src/test/java/com/jafethsoft/shared/integration/BogotaTimeAndPrecisionIT.java` (`2` pruebas reales Failsafe en PostgreSQL `16.3`)
+- **Archivos modificados (`5`):**
+  - `backend/src/main/java/com/jafethsoft/shared/application/MoneyFormatter.java` (`QA-E2-03`: `DecimalFormatSymbols.getInstance(Locale.ROOT)`)
+  - `backend/src/test/java/com/jafethsoft/shared/application/MoneyFormatterTest.java` (regresión bajo `ar-EG-u-nu-arab`)
+  - `documentation/implementation/module-shared.md` (actualización de cobertura `E2.3` y cierre `QA-E2-03`)
+  - `documentation/qa/security-findings.md` (§8 auditoría independiente `E2.3`, cierre `QA-E2-03`, `QA-E2-04` conservado para `E5`, dictamen `GO`)
+  - `documentation/implementation/progress.md`
+- **Pruebas / Verificaciones ejecutadas (`2026-12-03`):**
+  - `mvn.cmd -B -ntp -f backend/pom.xml clean verify` (Oracle JDK `21.0.6`, UTF-8, `America/Bogota`): **`BUILD SUCCESS` (`45.329 s`)**:
+    - Surefire: **`131/131` OK** (`MoneyFormatterTest` `25`, `NumberToWordsServiceTest` `56`, `ConsecutiveServiceTest` `9`, `FlywaySecurityConfigTest` `22`, `GlobalExceptionHandlerTest` `12`, `ModularArchitectureTest` `5`, `StackCompatibilitySmokeTest` `2`).
+    - Failsafe (PostgreSQL `16.3` `jafethsoft_test`): **`9/9` OK** (`ApplicationContextAndFlywayIT` `2`, `BogotaTimeAndPrecisionIT` `2`, `ConsecutiveServiceIT` `5`).
+    - **Total:** **`140/140` OK** (`0` fallos, `0` errores, `0` omitidos).
+  - Auditoría independiente `qa-security`: **`0` Críticos, `0` Altos, `0` Medios, `0` Bajos nuevos**, **`QA-E2-03` cerrado**, **`QA-E2-04` conservado para `E5`**, dictamen **`GO — SUBTAREA E2.3 APROBADA`**.
+  - Integridad legado verificada: `legacy-vbnet/` sin cambios; SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`; `0` secretos.
+- **Resultado:** **Completada, Aprobada (`GO`) y Committed en `feat/wave1-e2-backend-shared`.**
+- **Commit asociado:** `0acbd30` (`test(shared): agregar pruebas de concurrencia 20 hilos, rollback, precision y zona horaria (E2.3)`).
+
+### Tarea `E2.4` — Auditoría Consolidada QA/Seguridad y Cierre Documental del Gate `E2` (Rama `feat/wave1-e2-backend-shared`)
+- **Identificador:** `E2.4`
+- **Objetivo:** Ejecutar las verificaciones finales consolidadas sobre el estado commiteado `0acbd30` (`mvn clean verify`, `mvn dependency:tree` 0 AGPL, auditoría de alcance/secretos e integridad de `legacy-vbnet/jafeth.mdb`), emitir el dictamen independiente consolidado del Gate `E2 → E3` y cerrar la documentación de avance de la Etapa `E2`.
+- **Agentes responsables:** `qa-security` (auditoría consolidada y dictamen Gate `E2 → E3`), `migration-architect` (verificación final, integración documental y control de cierre).
+- **Archivos modificados (`2`, únicamente cierre documental):**
+  - `documentation/qa/security-findings.md` (§9 Dictamen Final Consolidado de Salida — Gate `E2` → `E3`)
+  - `documentation/implementation/progress.md` (cierre 100 % de Etapa `E2` y trazabilidad consolidada)
+- **Pruebas / Verificaciones consolidadas ejecutadas (`2026-12-03` sobre commit `0acbd30`):**
+  - `mvn.cmd -B -ntp -f backend/pom.xml clean verify` (Oracle JDK `21.0.6`, UTF-8, `America/Bogota`): **`BUILD SUCCESS` (`30.588 s`)** — Surefire **`131/131` OK** + Failsafe **`9/9` OK** contra PostgreSQL `16.3` (`jafethsoft_test`) = **`140/140` OK** (`0` fallos, `0` errores, `0` omitidos).
+  - `mvn.cmd -B -ntp -f backend/pom.xml dependency:tree` + `git diff bbf8e60..HEAD -- backend/pom.xml` (vacío): **`177` dependencias auditadas, `0` AGPL, `0` `itext`/`lowagie`**, OpenPDF `3.0.5.jaspersoft.1` (`MPL-2.0 OR LGPL-2.1+`), Flyway `12.4.0` (`Apache-2.0`, `DEC-IMPL-13`).
+  - Higiene y alcance (`git diff --stat main..HEAD`): `51` archivos estrictamente en `backend/` y `documentation/`; `0` cambios en `legacy-vbnet/`, `database/`, `frontend/` y `reports/`; `0` `.jar` en `backend/.mvn/`; `0` `.sql` y `0` `.jrxml` en `backend/src/`; `0` secretos reales; `.env` y `backend/target` ignorados por `.gitignore`.
+  - Integridad del legado: SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B` (intacto).
+- **Balance de hallazgos Etapa `E2`:** `0` Críticos, `0` Altos, `0` Medios; `4` ítems cerrados y verificados en `E2` (`QA-E1-05` alcance `E2`, `SEC-E2-01`, `SEC-E2-02`, `QA-E2-03`); `1` Bajo diferido explícitamente (`QA-E2-04` para `E5`/`PD-05`); notas preventivas trazadas para `E3`/`E4`/`E8`.
+- **Resultado:** **Etapa `E2` Completada y Aprobada (`GO` QA + Sign-off formal del propietario el `2026-12-03`) — Integración en `main` mediante `merge --no-ff` autorizada; `E3` sin iniciar hasta autorización explícita.**
+- **Commit asociado:** `docs(e2): registrar auditoria consolidada QA y dictamen GO de cierre Gate E2 (E2.4)` en `feat/wave1-e2-backend-shared` (integrado en `main` con `merge --no-ff`).
 
 ---
 
@@ -107,7 +189,7 @@
 | ID | Módulo | Funcionalidad Original | Implementación Nueva (Ola 1) | Prueba / Validación | Estado | Evidencia |
 |---|---|---|---|---|---|---|
 | **TRZ-W1-01** | `auth` | `frm_controlacceso`, `tbl_usuarios`, `tbl_perfiles`, `encrip` | Login/Logout/Me/Change-Password, `Argon2id`/`BCrypt`, fuerza bruta sin enumeración, RBAC 3 roles | `TC-AUTH-01..05`, `TC-SEC-02/05/06` | `analizado` | `ADR-010`, `wave1-openapi-contract.md`, `test-plan.md` |
-| **TRZ-W1-02** | `shared` | `consecutivo` (`MAX(VAL)+1`), `simbolos()`, formato Windows | `ConsecutiveService` (`SELECT FOR UPDATE`), `MoneyFormatter` (`HALF_UP`), `NumberToWordsService`, `America/Bogota`, `ProblemDetail` | `TC-CON-01..03`, `TC-MON-01/03`, `TC-NTW-01..04` | `analizado` | `ADR-007`, `ADR-008`, `postgresql-target-model.md` |
+| **TRZ-W1-02** | `shared` | `consecutivo` (`MAX(VAL)+1`), `simbolos()`, formato Windows | `ConsecutiveService` (`SELECT FOR UPDATE`), `MoneyFormatter` (`HALF_UP`), `NumberToWordsService`, `America/Bogota`, `ProblemDetail` | `TC-CON-01..03`, `TC-MON-01/03`, `TC-NTW-01..04` | `aprobado` | `bbf8e60` (`E2.1`), `3efcd7d` (`E2.2`), `0acbd30` (`E2.3`) + cierre `E2.4`: `140/140` OK en PG `16.3`, `0` AGPL, `module-shared.md`, dictamen `GO` (`security-findings.md` §9) + sign-off formal propietario (`2026-12-03`) |
 | **TRZ-W1-03** | `treasury` | `frm_cajamenor.btn_grabar_Click`, `cajamenor` | Provisional, `POST /egresos` (`>= $1.000`, atómico, `ADMIN`/`SELLER`), listado filtrable y detalle (3 roles) | `TC-DB-01..06`, `TC-RBAC-01..04`, `TC-MON-02`, `TC-CON-04` | `analizado` | `wave1-openapi-contract.md`, `postgresql-target-model.md` |
 | **TRZ-W1-04** | `treasury` | `frm_cajamenor.btn_anular_Click` | `POST /egresos/{numero}/anular` (solo `ADMIN`, motivo obligatorio, conserva registro, sin `PUT`/`PATCH`/`DELETE`) | `TC-IMM-01..05`, `TC-SEC-01` | `analizado` | `ADR-003`, `wave1-openapi-contract.md`, `test-plan.md` |
 | **TRZ-W1-05** | `reporting` | `rpt_egreso.rpt`, `frm_rpt_egreso` | `reports/templates/recibo_egreso.jrxml` (JR 7.1.1 + OpenPDF 3.x + Liberation Sans) + `GET /egresos/{numero}/pdf` | `TC-PDF-01..05` | `analizado` | `report-mapping.md`, `ADR-011`, `test-plan.md` |

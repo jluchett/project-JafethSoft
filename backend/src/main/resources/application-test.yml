@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${TEST_DB_HOST:localhost}:${TEST_DB_PORT:5432}/${TEST_DB_NAME:jafethsoft_test}
+    username: ${TEST_DB_USER:jafethsoft_test_user}
+    password: ${TEST_DB_PASSWORD}
+  flyway:
+    clean-disabled: false
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: false

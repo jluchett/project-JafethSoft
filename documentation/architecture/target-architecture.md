@@ -4,7 +4,7 @@
 **Fecha de actualización:** 2026-11-27 *(Gate Técnico `E0` aprobado — actualizando stack a Spring Boot `4.1.x`, JasperReports `7.1.1` + OpenPDF 3.x y `ADR-010`/`ADR-011`)*  
 **Estado:** **ARQUITECTURA BASE APROBADA TRAS CIERRE DEL GATE TÉCNICO `E0` — LISTA PARA AUTORIZACIÓN DE ETAPA `E1`**
 
-> **Nota sobre versiones y licencias (Gate `E0` cerrado):** Stack aprobado: `Java 21.0.6 LTS`, **`Spring Boot 4.1.x`** (`ADR-011`, `DEC-GATE-01: Opción B`), `Maven 3.9.9`, `React 19 + Vite + TypeScript + Bootstrap 5.3`, `PostgreSQL 16.3 + Flyway 11` (`database/migrations/` como fuente única, `DEC-GATE-04: Opción A`), **`JasperReports 7.1.1 + jasperreports-openpdf:7.1.1`** (OpenPDF 3.x LGPL/MPL, 0 AGPL, `DEC-GATE-02: Opción A`) y sesión HTTP `HttpOnly + Secure + SameSite=Lax` + CSRF + `Argon2id` (`ADR-010`, `DEC-GATE-03: Opción A`). Ver detalle en [phase-2-technical-gate.md](../implementation/phase-2-technical-gate.md).
+> **Nota sobre versiones y licencias (Gate `E0` cerrado / `DEC-IMPL-13` aprobado `2026-12-02`):** Stack aprobado: `Java 21.0.6 LTS`, **`Spring Boot 4.1.x` (`4.1.3`)** (`ADR-011`, `DEC-GATE-01: Opción B`), `Maven 3.9.9`, `React 19 + Vite + TypeScript + Bootstrap 5.3`, `PostgreSQL 16.3 + Flyway 12.x` (gestionada por BOM de Spring Boot `4.1.3`, `v12.4.0`, Apache 2.0; `database/migrations/` como fuente única, `DEC-GATE-04: Opción A`), **`JasperReports 7.1.1 + jasperreports-openpdf:7.1.1`** (OpenPDF 3.x `MPL-2.0 OR LGPL-2.1+`, 0 AGPL, `DEC-GATE-02: Opción A`) y sesión HTTP `HttpOnly + Secure + SameSite=Lax` + CSRF + `Argon2id` (`ADR-010`, `DEC-GATE-03: Opción A`). Ver detalle en [phase-2-technical-gate.md](../implementation/phase-2-technical-gate.md).
 
 ---
 
