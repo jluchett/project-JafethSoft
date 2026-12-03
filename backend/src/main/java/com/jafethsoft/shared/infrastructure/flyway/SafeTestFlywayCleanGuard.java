@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.util.Objects;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.configuration.Configuration;
 import org.flywaydb.core.api.output.MigrateResult;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.core.env.Environment;
@@ -97,11 +98,22 @@ public class SafeTestFlywayCleanGuard implements InitializingBean {
     }
 
     /**
-     * Ejecuta flyway.clean() seguido de flyway.migrate() unicamente tras pasar la guarda de seguridad.
+     * Ejecuta flyway.clean() seguido de flyway.migrate() unicamente tras pasar la guarda de seguridad
+     * tanto sobre el DataSource principal como sobre el DataSource efectivo configurado en Flyway
+     * (defensa en profundidad SEC-E2-01).
      */
     public MigrateResult cleanAndMigrateTestDatabase(Flyway flyway) {
         Objects.requireNonNull(flyway, "flyway no puede ser nulo");
         assertCleanAllowed(dataSource, environment);
+
+        Configuration flywayConfiguration = flyway.getConfiguration();
+        if (flywayConfiguration != null) {
+            DataSource flywayDataSource = flywayConfiguration.getDataSource();
+            if (flywayDataSource != null && flywayDataSource != dataSource) {
+                assertCleanAllowed(flywayDataSource, environment);
+            }
+        }
+
         flyway.clean();
         return flyway.migrate();
     }

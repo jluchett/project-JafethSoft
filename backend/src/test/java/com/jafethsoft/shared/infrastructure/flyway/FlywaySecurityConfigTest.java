@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -21,6 +22,7 @@ import java.util.Properties;
 import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.configuration.Configuration;
 import org.flywaydb.core.api.output.MigrateResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -175,6 +177,56 @@ class FlywaySecurityConfigTest {
                 .hasMessageContaining("jafethsoft_dev");
 
         verifyNoInteractions(flyway);
+    }
+
+    @Test
+    void cleanAndMigrateTestDatabaseShouldBlockWhenFlywayConfiguredDataSourceIsNotTest() throws Exception {
+        DataSource primaryTestDataSource = mockDataSourceReturningDatabase("jafethsoft_test");
+        DataSource secondaryDevDataSource = mockDataSourceReturningDatabase("jafethsoft_dev");
+
+        MockEnvironment testEnv = new MockEnvironment()
+                .withProperty(SafeTestFlywayCleanGuard.FLYWAY_CLEAN_DISABLED_PROPERTY, "false");
+        testEnv.setActiveProfiles("test");
+
+        Configuration flywayConfig = mock(Configuration.class);
+        when(flywayConfig.getDataSource()).thenReturn(secondaryDevDataSource);
+
+        Flyway flyway = mock(Flyway.class);
+        when(flyway.getConfiguration()).thenReturn(flywayConfig);
+
+        SafeTestFlywayCleanGuard guard = new SafeTestFlywayCleanGuard(primaryTestDataSource, testEnv);
+        assertThatThrownBy(() -> guard.cleanAndMigrateTestDatabase(flyway))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("jafethsoft_dev");
+
+        verify(flyway, never()).clean();
+        verify(flyway, never()).migrate();
+    }
+
+    @Test
+    void cleanAndMigrateTestDatabaseShouldAllowWhenDistinctFlywayDataSourceAlsoTargetsTestDatabase()
+            throws Exception {
+        DataSource primaryTestDataSource = mockDataSourceReturningDatabase("jafethsoft_test");
+        DataSource secondaryTestDataSource = mockDataSourceReturningDatabase("jafethsoft_test");
+
+        MockEnvironment testEnv = new MockEnvironment()
+                .withProperty(SafeTestFlywayCleanGuard.FLYWAY_CLEAN_DISABLED_PROPERTY, "false");
+        testEnv.setActiveProfiles("test");
+
+        Configuration flywayConfig = mock(Configuration.class);
+        when(flywayConfig.getDataSource()).thenReturn(secondaryTestDataSource);
+
+        Flyway flyway = mock(Flyway.class);
+        when(flyway.getConfiguration()).thenReturn(flywayConfig);
+        MigrateResult migrateResult = mock(MigrateResult.class);
+        when(flyway.migrate()).thenReturn(migrateResult);
+
+        SafeTestFlywayCleanGuard guard = new SafeTestFlywayCleanGuard(primaryTestDataSource, testEnv);
+        MigrateResult result = guard.cleanAndMigrateTestDatabase(flyway);
+
+        assertThat(result).isSameAs(migrateResult);
+        verify(flyway).clean();
+        verify(flyway).migrate();
     }
 
     @Test

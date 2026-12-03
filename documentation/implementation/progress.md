@@ -2,7 +2,7 @@
 
 **Coordinador:** Arquitecto Principal (`migration-architect`)  
 **Última actualización:** 2026-12-02  
-**Estado global de la Ola 1:** **ETAPA `E2` EN CURSO — SUBTAREA `E2.1` COMPLETADA, APROBADA (`GO` QA + `DEC-IMPL-13` FLYWAY `12.4.0`) Y COMMITTED EN `feat/wave1-e2-backend-shared` — PENDIENTE AUTORIZACIÓN PARA INICIAR `E2.2`**
+**Estado global de la Ola 1:** **ETAPA `E2` EN CURSO — SUBTAREA `E2.2` COMPLETADA Y APROBADA (`GO` QA) EN RAMA `feat/wave1-e2-backend-shared` — PENDIENTE REVISIÓN, COMMIT Y AUTORIZACIÓN PARA INICIAR `E2.3`**
 
 ---
 
@@ -13,7 +13,7 @@
 | **PLAN** | Planificación detallada Ola 1 | `migration-architect` | **Aprobada** | 100% | Commit `d6041cd` |
 | **E0** | Higiene Git y Gate Técnico (Pre-Código) | `migration-architect`, `database-specialist`, `reports-specialist`, `qa-security` | **Completada y Aprobada** | 100% | Commits `2765de0`, `d6041cd`, `7b050e9`, `24f4e67` |
 | **E1** | Entorno Local y Cimiento PostgreSQL + Flyway | `devops`, `database-specialist`, `qa-security` | **Completada y Aprobada (`GO`)** | 100% | Integrada en `main` (`8b0ea52`); `V1`, `V2` y `TC-DB-01..06` 100% verdes en `jafethsoft_test` |
-| **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security` | **En progreso (`E2.1` aprobada `GO`)** | 25% | Rama `feat/wave1-e2-backend-shared`: `E2.1` verificada (`38/38` unitarias/ArchUnit/humo + `2/2` IT en `jafethsoft_test`, 0 AGPL, `QA-E1-05` cerrado en `E2`); pendiente `E2.2`–`E2.4` |
+| **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security` | **En progreso (`E2.1` `bbf8e60`; `E2.2` aprobada `GO`)** | 50% | Rama `feat/wave1-e2-backend-shared`: `E2.1` committed (`bbf8e60`); `E2.2` verificada (`130/130` Surefire + `2/2` Failsafe = `132/132` OK, `SEC-E2-01`/`SEC-E2-02` cerrados, `module-shared.md`); pendiente commit `E2.2`, `E2.3` y `E2.4` |
 | **E3** | Módulo `auth` (Login, Sesión, Fuerza Bruta, RBAC) | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E2` |
 | **E4** | Módulo `treasury` (Backend Caja Menor / Egresos) | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E3` |
 | **E5** | Módulo `reporting` (`recibo_egreso.jrxml` + PDF) | `reports-specialist`, `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E4` |
@@ -119,7 +119,29 @@
   - Auditoría independiente `qa-security`: **`0` Críticos, `0` Altos, `0` Medios, `2` Bajos no bloqueantes** (`SEC-E2-01`, `SEC-E2-02`, conservados documentados para tratamiento posterior), **`QA-E1-05` cerrado en alcance `E2`**, dictamen **`GO — SUBTAREA E2.1 APROBADA`**.
   - Integridad legado verificada: SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`.
 - **Resultado:** **Completada y Aprobada (`GO` QA + `DEC-IMPL-13` aprobado por el propietario) — Pendiente autorización para iniciar `E2.2`.**
-- **Commit asociado:** `feat(backend): inicializar esqueleto modular Spring Boot 4.1, Flyway y ArchUnit (E2.1)` en `feat/wave1-e2-backend-shared`.
+- **Commit asociado:** `bbf8e60` (`feat(backend): inicializar esqueleto modular Spring Boot 4.1, Flyway y ArchUnit (E2.1)`) en `feat/wave1-e2-backend-shared`.
+
+### Tarea `E2.2` — Servicios Transversales en `shared`, Remediaciones `SEC-E2-01`/`SEC-E2-02` y `module-shared.md` (Rama `feat/wave1-e2-backend-shared`)
+- **Identificador:** `E2.2`
+- **Objetivo:** Implementar `ConsecutiveService` (`SELECT ... FOR UPDATE`, `SET LOCAL lock_timeout = '5s'`, `Propagation.MANDATORY`), `MoneyFormatter` (`HALF_UP` sin mutar `BigDecimal(2)`) y `NumberToWordsService` (ortografía RAE UTF-8 corregida, hasta `999.999.999.999`, sufijo configurable), remediar `SEC-E2-01` y `SEC-E2-02`, crear pruebas unitarias y documentar el módulo en `documentation/implementation/module-shared.md`.
+- **Agentes responsables:** `backend-java` (implementación y pruebas unitarias), `qa-security` (auditoría independiente), `migration-architect` (coordinación, verificación Maven y consolidación documental).
+- **Archivos creados (`13`):**
+  - Dominio puro (`shared/domain`): `TipoDocumento.java`, `ConsecutivoEstado.java`, `ConsecutivoProvisional.java`, `ConsecutivoAsignado.java`, `ConsecutiveControlPort.java`.
+  - Persistencia JDBC parametrizada (`shared/infrastructure/persistence`): `JdbcConsecutiveControlRepository.java`.
+  - Servicios (`shared/application`): `ConsecutiveService.java`, `MoneyFormatter.java`, `NumberToWordsService.java`.
+  - Pruebas unitarias (`shared/application`): `MoneyFormatterTest.java`, `NumberToWordsServiceTest.java`, `ConsecutiveServiceTest.java`.
+  - Documentación técnica: `documentation/implementation/module-shared.md`.
+- **Archivos modificados (`6`):**
+  - Remediaciones `SEC-E2-01` y `SEC-E2-02` + regresión: `SafeTestFlywayCleanGuard.java`, `GlobalExceptionHandler.java`, `FlywaySecurityConfigTest.java`, `GlobalExceptionHandlerTest.java`.
+  - Documentación: `documentation/qa/security-findings.md` (§7 auditoría independiente `E2.2` + cierre `SEC-E2-01`/`SEC-E2-02`), `documentation/implementation/progress.md`.
+- **Pruebas / Verificaciones ejecutadas (`2026-12-02`):**
+  - `mvn.cmd -B -ntp -f backend/pom.xml clean verify` (Oracle JDK `21.0.6`, UTF-8, `America/Bogota`): **`BUILD SUCCESS` (`23.460 s`)**:
+    - Surefire: **`130/130` OK** (`StackCompatibilitySmokeTest` `2`, `ConsecutiveServiceTest` `9`, `MoneyFormatterTest` `24`, `NumberToWordsServiceTest` `56`, `FlywaySecurityConfigTest` `22`, `GlobalExceptionHandlerTest` `12`, `ModularArchitectureTest` `5`).
+    - Failsafe: **`2/2` OK** (`ApplicationContextAndFlywayIT` contra PostgreSQL `16.3` `jafethsoft_test`).
+  - Auditoría independiente `qa-security`: **`0` Críticos, `0` Altos, `0` Medios, `2` Bajos no bloqueantes** (`QA-E2-03`, `QA-E2-04`), **`SEC-E2-01` y `SEC-E2-02` cerrados**, dictamen **`GO — SUBTAREA E2.2 APROBADA`**.
+  - Integridad legado verificada: `legacy-vbnet/` sin cambios; SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`; `0` secretos.
+- **Resultado:** **Completada y Aprobada por QA (`GO`) — Pendiente revisión del propietario, commit en `feat/wave1-e2-backend-shared` y autorización para iniciar `E2.3`.**
+- **Commit propuesto:** `feat(shared): implementar ConsecutiveService, MoneyFormatter y NumberToWordsService (E2.2)`
 
 ---
 
@@ -128,7 +150,7 @@
 | ID | Módulo | Funcionalidad Original | Implementación Nueva (Ola 1) | Prueba / Validación | Estado | Evidencia |
 |---|---|---|---|---|---|---|
 | **TRZ-W1-01** | `auth` | `frm_controlacceso`, `tbl_usuarios`, `tbl_perfiles`, `encrip` | Login/Logout/Me/Change-Password, `Argon2id`/`BCrypt`, fuerza bruta sin enumeración, RBAC 3 roles | `TC-AUTH-01..05`, `TC-SEC-02/05/06` | `analizado` | `ADR-010`, `wave1-openapi-contract.md`, `test-plan.md` |
-| **TRZ-W1-02** | `shared` | `consecutivo` (`MAX(VAL)+1`), `simbolos()`, formato Windows | `ConsecutiveService` (`SELECT FOR UPDATE`), `MoneyFormatter` (`HALF_UP`), `NumberToWordsService`, `America/Bogota`, `ProblemDetail` | `TC-CON-01..03`, `TC-MON-01/03`, `TC-NTW-01..04` | `analizado` | `ADR-007`, `ADR-008`, `postgresql-target-model.md` |
+| **TRZ-W1-02** | `shared` | `consecutivo` (`MAX(VAL)+1`), `simbolos()`, formato Windows | `ConsecutiveService` (`SELECT FOR UPDATE`), `MoneyFormatter` (`HALF_UP`), `NumberToWordsService`, `America/Bogota`, `ProblemDetail` | `TC-CON-01..03`, `TC-MON-01/03`, `TC-NTW-01..04` | `implementado` | `bbf8e60` (`E2.1`), `E2.2` (`130/130` Surefire + `2/2` IT, `module-shared.md`, QA `GO`); pendiente integración concurrencia/rollback/medianoche en `E2.3` para pasar a `probado` |
 | **TRZ-W1-03** | `treasury` | `frm_cajamenor.btn_grabar_Click`, `cajamenor` | Provisional, `POST /egresos` (`>= $1.000`, atómico, `ADMIN`/`SELLER`), listado filtrable y detalle (3 roles) | `TC-DB-01..06`, `TC-RBAC-01..04`, `TC-MON-02`, `TC-CON-04` | `analizado` | `wave1-openapi-contract.md`, `postgresql-target-model.md` |
 | **TRZ-W1-04** | `treasury` | `frm_cajamenor.btn_anular_Click` | `POST /egresos/{numero}/anular` (solo `ADMIN`, motivo obligatorio, conserva registro, sin `PUT`/`PATCH`/`DELETE`) | `TC-IMM-01..05`, `TC-SEC-01` | `analizado` | `ADR-003`, `wave1-openapi-contract.md`, `test-plan.md` |
 | **TRZ-W1-05** | `reporting` | `rpt_egreso.rpt`, `frm_rpt_egreso` | `reports/templates/recibo_egreso.jrxml` (JR 7.1.1 + OpenPDF 3.x + Liberation Sans) + `GET /egresos/{numero}/pdf` | `TC-PDF-01..05` | `analizado` | `report-mapping.md`, `ADR-011`, `test-plan.md` |

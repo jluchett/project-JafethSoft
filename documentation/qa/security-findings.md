@@ -2,8 +2,8 @@
 
 **Responsable independiente:** Especialista de QA y Seguridad (`qa-security`)  
 **Última actualización:** 2026-12-02  
-**Etapa actual:** Ola 1 (Piloto) — **Cierre de Subtarea `E2.1` (Bootstrap Maven, estructura modular y compatibilidad de stack en `feat/wave1-e2-backend-shared`)** *(secciones históricas de `E1` preservadas en §1–§5)*  
-**Ramas auditadas:** `feat/wave1-e1-db-env` (`E1`), `feat/wave1-e2-backend-shared` (`E2.1`)  
+**Etapa actual:** Ola 1 (Piloto) — **Cierre de Subtarea `E2.2` (Servicios transversales `shared`, remediaciones `SEC-E2-01`/`SEC-E2-02` y documentación `module-shared.md` en `feat/wave1-e2-backend-shared`)** *(secciones históricas de `E1` y `E2.1` preservadas en §1–§6)*  
+**Ramas auditadas:** `feat/wave1-e1-db-env` (`E1`), `feat/wave1-e2-backend-shared` (`E2.1`, `E2.2`)  
 **Referencias vinculantes:**
 - [test-plan.md](test-plan.md) (`TC-DB-01` a `TC-DB-06`, §5 Criterios de Bloqueo)
 - [postgresql-target-model.md](../architecture/postgresql-target-model.md)
@@ -160,7 +160,7 @@
   1. `cleanAndMigrateTestDatabase(Flyway flyway)` invoca `assertCleanAllowed(this.dataSource, environment)` validando el `DataSource` principal de Spring antes de ejecutar `flyway.clean()`.
   2. Actualmente ningún YAML declara `spring.flyway.url`, por lo que `flyway` reutiliza `this.dataSource` y la guarda es efectiva. Sin embargo, si en el futuro se configurara `spring.flyway.url` apuntando a una base distinta bajo el perfil `test`, `this.dataSource` devolvería `jafethsoft_test` mientras `flyway.getConfiguration().getDataSource()` apuntaría a la URL secundaria.
 - **Recomendación:** En `E2.2` o `E3`, resolver `DataSource flywayDataSource = (flyway.getConfiguration() != null && flyway.getConfiguration().getDataSource() != null) ? flyway.getConfiguration().getDataSource() : this.dataSource;` y validar `assertCleanAllowed(flywayDataSource, environment)`.
-- **Estado:** **Abierto — Backlog no bloqueante (`E2.2`/`E3`)**.
+- **Estado:** **Remediado y verificado en `E2.2`** *(ver §7.2)*.
 
 #### `SEC-E2-02` — Posible divergencia de `correlationId` entre log `ERROR` y respuesta `500` si `CorrelationIdFilter` no ejecutó
 - **Severidad:** **Baja** *(Observabilidad / Trazabilidad — no bloqueante)*
@@ -170,7 +170,7 @@
   1. En `handleGenericException`, la línea 244 llama `resolveCorrelationId(request)` para el log `ERROR` y la línea 247 invoca `buildProblem(...)`, que vuelve a llamar `resolveCorrelationId(request)` en la línea 274.
   2. En el flujo HTTP normal con `CorrelationIdFilter` activo (`@Order(HIGHEST_PRECEDENCE)`), `MDC` y el atributo de `request` ya contienen el ID y ambos valores coinciden (verificado en `GlobalExceptionHandlerTest`). Únicamente si el manejador se invocara sin el filtro (sin MDC ni atributo en `request`), cada llamada generaría un `UUID` distinto, rompiendo la correlación entre el log del servidor y el `ProblemDetail` retornado.
 - **Recomendación:** Reutilizar el `correlationId` ya resuelto (pasándolo como parámetro a `buildProblem` o almacenándolo en `request` si estuvo ausente).
-- **Estado:** **Abierto — Backlog no bloqueante (`E2.2`/`E3`)**.
+- **Estado:** **Remediado y verificado en `E2.2`** *(ver §7.2)*.
 
 #### Notas Preventivas Trazadas para Etapas Posteriores (Informativas)
 1. **Para `E3` (Spring Security + `GlobalExceptionHandler`):** Al añadir Spring Security y `@PreAuthorize`, garantizar que `AccessDeniedException` y `AuthenticationException` no sean capturadas por `@ExceptionHandler(Exception.class)` (que las convertiría en `500`) sino delegadas a `AccessDeniedHandler` / `AuthenticationEntryPoint` (`403` / `401` RFC 9457).
@@ -185,3 +185,81 @@
 - **Hallazgos bloqueantes (`Crítica` / `Alta`):** **0** (`0` Críticos, `0` Altos, `0` Medios, `2` Bajos no bloqueantes).
 - **Dictamen Formal de Subtarea `E2.1`:** **`GO — SUBTAREA E2.1 APROBADA`**.
 - **Siguiente paso habilitado:** Continuar con la Subtarea **`E2.2`** (`MoneyFormatter`, `NumberToWordsService`, `ConsecutiveService` con concurrencia `>= 20` hilos y pruebas de rollback sin huecos en `jafethsoft_test`) antes del cierre completo del Gate `E2` → `E3`.
+
+---
+
+## 7. Auditoría Independiente — Subtarea `E2.2` (Servicios Transversales `shared`, Remediaciones `SEC-E2-01`/`SEC-E2-02` y Documentación `module-shared.md`)
+
+**Fecha de auditoría independiente:** `2026-12-02`  
+**Rama auditada:** `feat/wave1-e2-backend-shared`  
+**Alcance:** Servicios transversales de `com.jafethsoft.shared` (`ConsecutiveService` + dominio + adaptador `JdbcConsecutiveControlRepository`, `MoneyFormatter`, `NumberToWordsService`), cierre de hallazgos `SEC-E2-01` y `SEC-E2-02`, suites unitarias asociadas, documentación técnica `documentation/implementation/module-shared.md` y verificación real de `mvn clean verify` e integridad de alcance.
+
+### 7.1 Resumen Ejecutivo y Tabla de Alcance Auditado (`E2.2`)
+
+| Dimensión / Artefacto Auditado | Criterio Verificado (`ADR-001`, `ADR-007`, `ADR-008`, `CMP-04`, `CMP-11`, `CMP-18`, `test-plan.md`) | Resultado Independiente | Evidencia Verificada |
+|---|---|---|---|
+| **Consecutivos Atómicos (`TC-CON-01`, `ADR-007`, `CMP-04`)** — [TipoDocumento.java](../../backend/src/main/java/com/jafethsoft/shared/domain/TipoDocumento.java), [ConsecutivoEstado.java](../../backend/src/main/java/com/jafethsoft/shared/domain/ConsecutivoEstado.java), [ConsecutivoProvisional.java](../../backend/src/main/java/com/jafethsoft/shared/domain/ConsecutivoProvisional.java), [ConsecutivoAsignado.java](../../backend/src/main/java/com/jafethsoft/shared/domain/ConsecutivoAsignado.java), [ConsecutiveControlPort.java](../../backend/src/main/java/com/jafethsoft/shared/domain/ConsecutiveControlPort.java), [ConsecutiveService.java](../../backend/src/main/java/com/jafethsoft/shared/application/ConsecutiveService.java), [JdbcConsecutiveControlRepository.java](../../backend/src/main/java/com/jafethsoft/shared/infrastructure/persistence/JdbcConsecutiveControlRepository.java) | 4 tipos exactos de `V1` (`CAJA_MENOR`, `FACTURA`, `CLIENTE`, `INGRESO`); `shared.domain` 100 % puro (0 imports Spring/JDBC/JPA); 100 % SQL parametrizado con `JdbcClient` (0 concatenación); `SET LOCAL lock_timeout = '5s'`; `SELECT ... FOR UPDATE`; `Math.addExact` contra *overflow*; `@Transactional(readOnly = true)` en provisional y `@Transactional(propagation = Propagation.MANDATORY)` en definitivo; `Clock` en `America/Bogota` (`TimeConfig`); manejo controlado de `null` (`ValidationDomainException`) y no encontrado (`ResourceNotFoundException`) | **APROBADO** | Inspección línea por línea + escaneo de imports en `shared.domain` + `ConsecutiveServiceTest` (`9/9`) + `ModularArchitectureTest` (`5/5`) |
+| **Moneda y Redondeo (`TC-MON-01`, `ADR-008`, `CMP-11`)** — [MoneyFormatter.java](../../backend/src/main/java/com/jafethsoft/shared/application/MoneyFormatter.java) | `RoundingMode.HALF_UP` (descartando `HALF_EVEN`: `1002.50 -> 1003`, `1500.50 -> 1501`, `1501.50 -> 1502`); inmutabilidad estricta de `BigDecimal` original; *stateless* y *thread-safe* (sin `DecimalFormat` compartido); manejo correcto de `-0.49 -> $ 0` (sin `"-0"`), negativos (`-$ 1.501`), `null`, montos grandes (`999.999.999.999`) y control de *overflow* de `longValueExact()` | **APROBADO** *(1 mejora Baja `QA-E2-03`)* | Inspección línea por línea + `MoneyFormatterTest` (`24/24`) |
+| **Número a Letras (`TC-NTW-01..03`, `CMP-18`, `ADR-008`)** — [NumberToWordsService.java](../../backend/src/main/java/com/jafethsoft/shared/application/NumberToWordsService.java) | Coherencia 1:1 con `MoneyFormatter` (`HALF_UP`); 100 % errores legados de `simbolos()` corregidos (`DOSCIENTOS`, `TRESCIENTOS`, `SEISCIENTOS`, `VEINTIÚN`/`VEINTIDÓS`/`VEINTITRÉS`/`VEINTISÉIS`, `DIECISÉIS`, `TREINTA`, `ONCE MIL`, `CIENTO UN`, `MIL`); gramática RAE en millones/miles de millones/apócopes (`UN PESO M/L`, `VEINTIÚN MIL`, `UN MILLÓN DE PESOS M/L`, `MIL MILLONES DE PESOS M/L`); casos borde (`0`, `1`, `1500.50`, `1500.49`, `-0.01`, `-10`, `null`, `999_999_999_999`, *overflow* `1_000_000_000_000` y `999_999_999_999.50`); sufijo configurable (`PD-05`); 0 espacios dobles | **APROBADO** *(1 mejora Baja `QA-E2-04`)* | Inspección línea por línea + `NumberToWordsServiceTest` (`56/56`) |
+| **Remediación `SEC-E2-01` (Guarda Flyway)** — [SafeTestFlywayCleanGuard.java](../../backend/src/main/java/com/jafethsoft/shared/infrastructure/flyway/SafeTestFlywayCleanGuard.java), [FlywaySecurityConfigTest.java](../../backend/src/test/java/com/jafethsoft/shared/infrastructure/flyway/FlywaySecurityConfigTest.java) | Valida tanto `this.dataSource` como `flyway.getConfiguration().getDataSource()` antes de invocar `flyway.clean()`, bloqueando con `IllegalStateException` y sin llamar a `clean()`/`migrate()` si el `DataSource` efectivo de Flyway apunta fuera de `jafethsoft_test` | **APROBADO (CERRADO)** | `git diff` + revisión directa + `FlywaySecurityConfigTest` (`22/22`, +2 tests dedicados) |
+| **Remediación `SEC-E2-02` (Trazabilidad `correlationId`)** — [GlobalExceptionHandler.java](../../backend/src/main/java/com/jafethsoft/shared/web/GlobalExceptionHandler.java), [GlobalExceptionHandlerTest.java](../../backend/src/test/java/com/jafethsoft/shared/web/GlobalExceptionHandlerTest.java) | Un único `correlationId` resuelto en `handleGenericException`, reutilizado entre `log.error(...)`, atributo de `request` y `ProblemDetail` aun cuando `CorrelationIdFilter` no haya ejecutado | **APROBADO (CERRADO)** | `git diff` + revisión directa + `GlobalExceptionHandlerTest` (`12/12`, +1 test con Logback `ListAppender`) |
+| **Documentación Técnica** — [module-shared.md](../implementation/module-shared.md) | Contratos, fronteras ArchUnit, equivalencias VB.NET, remediaciones `SEC-E2-01`/`SEC-E2-02` y frontera explícita entre `E2.2` y `E2.3` fieles al código implementado | **APROBADO** | Inspección integral línea por línea |
+| **Evidencia `mvn clean verify`, Alcance y Secretos** | `130/130` Surefire + `2/2` Failsafe (`132/132` OK, `BUILD SUCCESS` en `23.460 s`); `backend/pom.xml`, `database/` y `legacy-vbnet/` intactos; SHA-256 `jafeth.mdb` intacto; `0` secretos | **APROBADO** | Log real de `mvn clean verify` (`2026-12-02T11:06:54-05:00`) + `git status --short` + `Get-FileHash` (`3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`) + escaneo regex en `backend/src/` y `module-shared.md` |
+
+### 7.2 Evidencia de Cierre Verificado de `SEC-E2-01` y `SEC-E2-02`
+
+1. **`SEC-E2-01` — CERRADO Y VERIFICADO EN `E2.2`:**
+   - **Código auditado:** [SafeTestFlywayCleanGuard.java](../../backend/src/main/java/com/jafethsoft/shared/infrastructure/flyway/SafeTestFlywayCleanGuard.java#L105-L119). Tras validar `assertCleanAllowed(dataSource, environment)`, extrae `Configuration flywayConfiguration = flyway.getConfiguration()` y, si `flywayConfiguration.getDataSource()` es no nulo y distinto (`!= dataSource`), exige `assertCleanAllowed(flywayDataSource, environment)` antes de ejecutar `flyway.clean()`.
+   - **Pruebas de regresión verificadas:** [FlywaySecurityConfigTest.java](../../backend/src/test/java/com/jafethsoft/shared/infrastructure/flyway/FlywaySecurityConfigTest.java#L182-L230) (`cleanAndMigrateTestDatabaseShouldBlockWhenFlywayConfiguredDataSourceIsNotTest` y `cleanAndMigrateTestDatabaseShouldAllowWhenDistinctFlywayDataSourceAlsoTargetsTestDatabase`), confirmando rechazo con `IllegalStateException` (`jafethsoft_dev`) y `verify(flyway, never()).clean()` / `never().migrate()`.
+2. **`SEC-E2-02` — CERRADO Y VERIFICADO EN `E2.2`:**
+   - **Código auditado:** [GlobalExceptionHandler.java](../../backend/src/main/java/com/jafethsoft/shared/web/GlobalExceptionHandler.java#L240-L277). `handleGenericException` resuelve `String correlationId = resolveCorrelationId(request)` una única vez, lo persiste en el atributo de `request` si estaba ausente, lo registra en `log.error(...)` y lo pasa a la sobrecarga privada `buildProblem(..., correlationId)`.
+   - **Prueba de regresión verificada:** [GlobalExceptionHandlerTest.java](../../backend/src/test/java/com/jafethsoft/shared/web/GlobalExceptionHandlerTest.java#L264-L310) (`shouldReuseSingleResolvedCorrelationIdBetweenErrorLogAndProblemDetailWhenFilterDidNotRun`), limpiando `MDC`, invocando el manejador sin filtro y comprobando con `ListAppender<ILoggingEvent>` que el `correlationId` del log `ERROR`, el atributo de `request` y `ProblemDetail` son idénticos.
+
+### 7.3 Bitácora de Hallazgos de Seguridad y Calidad (`E2.2`)
+
+- **Hallazgos Críticos (Bloqueantes absolutos):** **0**
+- **Hallazgos Altos (Bloqueantes):** **0**
+- **Hallazgos Medios:** **0**
+- **Hallazgos Bajos (Mejoras no bloqueantes):** **2** (`QA-E2-03`, `QA-E2-04`)
+
+#### `QA-E2-03` — `new DecimalFormatSymbols()` en `MoneyFormatter` hereda el sistema numérico del `Locale` por defecto de la JVM
+- **Severidad:** **Baja** *(Robustez / Portabilidad de formato — no bloqueante)*
+- **Categoría:** Calidad / Consistencia de Formato Monetario (`ADR-008`, `TC-MON-01`)
+- **Artefacto afectado:** [MoneyFormatter.java](../../backend/src/main/java/com/jafethsoft/shared/application/MoneyFormatter.java#L89-L98)
+- **Descripción reproducible:**
+  1. En la línea 90, `formatearMagnitudEntera` construye `DecimalFormatSymbols symbols = new DecimalFormatSymbols();` sin pasar un `Locale` explícito, y luego fija `groupingSeparator = '.'` y `decimalSeparator = ','`.
+  2. Aunque esto garantiza separadores consistentes bajo locales latinos (`es-CO`, `en-US`, `fr-FR`, probados en `MoneyFormatterTest`), el constructor sin argumentos hereda `zeroDigit` de `Locale.getDefault(Locale.Category.FORMAT)`. Si la JVM arrancara con un locale de numeración no latina (p. ej. `Locale.forLanguageTag("ar-EG-u-nu-arab")`), `formatter.format(...)` emitiría dígitos arábigo-índicos (`٤٥.٠٠٠`) en lugar de dígitos ASCII (`45.000`).
+- **Recomendación:** Instanciar `DecimalFormatSymbols.getInstance(Locale.ROOT)` (o `new DecimalFormatSymbols(Locale.ROOT)`) para garantizar dígitos latinos `'0'-'9'` y total independencia real del `Locale` del SO/JVM.
+- **Estado:** **Abierto — Backlog no bloqueante (`E2.3` o mantenimiento posterior)**.
+
+#### `QA-E2-04` — Reglas gramaticales de singular (`1`) y preposición `"DE"` en múltiplos de millón solo aplican al sufijo por defecto `"PESOS M/L"`
+- **Severidad:** **Baja** *(Caso borde de extensibilidad `PD-05` — no bloqueante)*
+- **Categoría:** Calidad / Reglas Lingüísticas RAE (`CMP-18`, `PD-05`)
+- **Artefacto afectado:** [NumberToWordsService.java](../../backend/src/main/java/com/jafethsoft/shared/application/NumberToWordsService.java#L126-L136)
+- **Descripción reproducible:**
+  1. En las líneas 126–136, el ajuste singular (`montoRedondeado == 1L` → `"PESO M/L"`) y la preposición `"DE"` (`montoRedondeado % 1_000_000L == 0L` → `"DE PESOS M/L"`) solo se ejecutan cuando `DEFAULT_CURRENCY_SUFFIX.equals(sufijoNormalizado)` (`"PESOS M/L"`).
+  2. Si el propietario confirmara en `PD-05` un sufijo alternativo como `"PESOS M/CTE"` o `"PESOS COLOMBIANOS"`, invocar `convertir(new BigDecimal("1000000"), "PESOS M/CTE")` retornaría `"UN MILLÓN PESOS M/CTE"` (omitiendo `"DE"`) y `convertir(new BigDecimal("1"), "PESOS M/CTE")` retornaría `"UN PESOS M/CTE"` (en plural).
+- **Recomendación:** Sin impacto mientras el sufijo vigente sea `"PESOS M/L"`. Al cerrar `PD-05` (antes de `E5` / `recibo_egreso.jrxml`), si se adopta un sufijo alterno, extender la preposición `"DE"` a múltiplos exactos de millón y parametrizar forma singular/plural del sufijo.
+- **Estado:** **Abierto — Seguimiento vinculado a `PD-05` (previo a `E5`)**.
+
+### 7.4 Dictamen Formal — Subtarea `E2.2` y Pendientes Obligatorios para `E2.3`
+
+- **Suite real verificada (`mvn clean verify`, `2026-12-02T11:06:54-05:00`, `BUILD SUCCESS` en `23.460 s`, Java `21.0.6`):**
+  - **Surefire (`130/130` OK; `0` fallos, `0` errores, `0` omitidos):**
+    - `StackCompatibilitySmokeTest`: `2/2`
+    - `ConsecutiveServiceTest`: `9/9`
+    - `MoneyFormatterTest`: `24/24`
+    - `NumberToWordsServiceTest`: `56/56`
+    - `FlywaySecurityConfigTest`: `22/22`
+    - `GlobalExceptionHandlerTest`: `12/12`
+    - `ModularArchitectureTest`: `5/5`
+  - **Failsafe (`2/2` OK; `0` fallos, `0` errores, `0` omitidos):**
+    - `ApplicationContextAndFlywayIT`: `2/2` contra PostgreSQL `16.3` (`jafethsoft_test`).
+  - **Total verificado:** **`132/132` OK**.
+- **Hallazgos bloqueantes (`Crítica` / `Alta`):** **0** (`0` Críticos, `0` Altos, `0` Medios, `2` Bajos no bloqueantes; `SEC-E2-01` y `SEC-E2-02` cerrados y verificados).
+- **Integridad de alcance y legado:** `backend/pom.xml`, `database/` y `legacy-vbnet/` sin modificaciones; SHA-256 de `legacy-vbnet/jafeth.mdb` confirmado (`3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`); `0` secretos reales.
+- **Dictamen Formal de Subtarea `E2.2`:** **`GO — SUBTAREA E2.2 APROBADA`**.
+- **Pendiente obligatorio en Subtarea `E2.3` antes de cerrar el Gate `E2` → `E3`:**
+  1. **`TC-CON-02` (Concurrencia real `>= 20` hilos en PostgreSQL `16.3` `jafethsoft_test`):** Validar con `ExecutorService` + `CountDownLatch` sobre `ConsecutiveService.obtenerSiguienteDefinitivo` que 20 transacciones simultáneas obtienen exactamente 20 consecutivos contiguos sin duplicados ni huecos bajo `SELECT ... FOR UPDATE` y `SET LOCAL lock_timeout = '5s'`, verificando además rechazo (`IllegalTransactionStateException`) al invocar `obtenerSiguienteDefinitivo` sin transacción activa (`Propagation.MANDATORY`).
+  2. **`TC-CON-03` (`Rollback` sin huecos en PostgreSQL `16.3` `jafethsoft_test`):** Inducir excepción controlada después de `obtenerSiguienteDefinitivo` dentro de `@Transactional` y verificar que `control_consecutivos.ultimo_numero` no avanza y que la siguiente transacción válida recibe el número exacto sin huecos fantasma.
+  3. **`TC-MON-03` (Borde de medianoche `America/Bogota` en PostgreSQL `16.3`):** Verificar con `Clock` fijado en `2026-11-27T23:30:00-05:00` (`2026-11-28T04:30:00Z` UTC) que la persistencia `TIMESTAMPTZ` y el filtrado por fecha de negocio en `America/Bogota` asignan correctamente el día `2026-11-27` (y no `2026-11-28`), junto con verificación en BD de almacenamiento `NUMERIC(14,2)` sin mutación al aplicar `MoneyFormatter` (`HALF_UP`).

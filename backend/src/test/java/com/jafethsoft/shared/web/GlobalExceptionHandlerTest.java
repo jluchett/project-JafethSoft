@@ -13,6 +13,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.jafethsoft.shared.config.TimeConfig;
 import com.jafethsoft.shared.domain.exception.BusinessConflictException;
 import com.jafethsoft.shared.domain.exception.ResourceNotFoundException;
@@ -26,14 +30,22 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -247,6 +259,54 @@ class GlobalExceptionHandlerTest {
         assertThat(regenerated)
                 .isNotBlank()
                 .matches(ALLOWED_CORRELATION_PATTERN);
+    }
+
+    @Test
+    void shouldReuseSingleResolvedCorrelationIdBetweenErrorLogAndProblemDetailWhenFilterDidNotRun() {
+        Clock fixedClock = Clock.fixed(Instant.parse("2026-12-02T16:00:00Z"), TimeConfig.BOGOTA_ZONE);
+        GlobalExceptionHandler directHandler = new GlobalExceptionHandler(fixedClock);
+
+        MDC.remove(CorrelationIdFilter.CORRELATION_ID_MDC_KEY);
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", BASE_PATH + "/direct-internal-error");
+
+        Logger logger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+        ListAppender<ILoggingEvent> listAppender = new ListAppender<>();
+        listAppender.start();
+        logger.addAppender(listAppender);
+
+        try {
+            ResponseEntity<ProblemDetail> response = directHandler.handleGenericException(
+                    new IllegalStateException("INTERNAL_SECRET_DETAIL"), request);
+
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+            assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
+
+            ProblemDetail problem = response.getBody();
+            assertThat(problem).isNotNull();
+            assertThat(problem.getProperties()).isNotNull();
+
+            Object bodyCorrelationIdObj = problem.getProperties().get("correlationId");
+            assertThat(bodyCorrelationIdObj).isInstanceOf(String.class);
+            String bodyCorrelationId = (String) bodyCorrelationIdObj;
+            assertThat(bodyCorrelationId)
+                    .isNotBlank()
+                    .matches(ALLOWED_CORRELATION_PATTERN);
+
+            assertThat(request.getAttribute(CorrelationIdFilter.CORRELATION_ID_MDC_KEY))
+                    .isEqualTo(bodyCorrelationId);
+
+            assertThat(listAppender.list)
+                    .hasSize(1)
+                    .first()
+                    .satisfies(event -> {
+                        assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+                        assertThat(event.getFormattedMessage())
+                                .contains("[correlationId=" + bodyCorrelationId + "]");
+                    });
+        } finally {
+            logger.detachAppender(listAppender);
+            MDC.remove(CorrelationIdFilter.CORRELATION_ID_MDC_KEY);
+        }
     }
 
     private void assertValidBogotaTimestamp(String jsonBody) {

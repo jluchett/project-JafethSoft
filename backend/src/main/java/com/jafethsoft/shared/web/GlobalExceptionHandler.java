@@ -242,6 +242,9 @@ public class GlobalExceptionHandler {
             HttpServletRequest request) {
 
         String correlationId = resolveCorrelationId(request);
+        if (request != null && request.getAttribute(CorrelationIdFilter.CORRELATION_ID_MDC_KEY) == null) {
+            request.setAttribute(CorrelationIdFilter.CORRELATION_ID_MDC_KEY, correlationId);
+        }
         log.error("Error interno no controlado [correlationId={}]", correlationId, ex);
 
         ProblemDetail problem = buildProblem(
@@ -250,7 +253,8 @@ public class GlobalExceptionHandler {
                 "Error interno del servidor",
                 "Ocurrió un error inesperado al procesar la solicitud.",
                 request,
-                null);
+                null,
+                correlationId);
         return problemResponse(HttpStatus.INTERNAL_SERVER_ERROR, problem);
     }
 
@@ -262,6 +266,25 @@ public class GlobalExceptionHandler {
             HttpServletRequest request,
             List<ProblemErrorItem> errors) {
 
+        return buildProblem(
+                status,
+                errorSlug,
+                title,
+                detail,
+                request,
+                errors,
+                resolveCorrelationId(request));
+    }
+
+    private ProblemDetail buildProblem(
+            HttpStatus status,
+            String errorSlug,
+            String title,
+            String detail,
+            HttpServletRequest request,
+            List<ProblemErrorItem> errors,
+            String correlationId) {
+
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setType(URI.create(PROBLEM_BASE_URI + errorSlug));
         problem.setTitle(title);
@@ -271,7 +294,7 @@ public class GlobalExceptionHandler {
                 .truncatedTo(ChronoUnit.SECONDS)
                 .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
         problem.setProperty("timestamp", timestamp);
-        problem.setProperty("correlationId", resolveCorrelationId(request));
+        problem.setProperty("correlationId", correlationId);
 
         if (errors != null && !errors.isEmpty()) {
             problem.setProperty("errors", errors);
