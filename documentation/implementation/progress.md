@@ -2,7 +2,7 @@
 
 **Coordinador:** Arquitecto Principal (`migration-architect`)  
 **Última actualización:** 2026-12-03  
-**Estado global de la Ola 1:** **ETAPA `E2` EN CURSO — SUBTAREA `E2.3` COMPLETADA Y APROBADA (`GO` QA) EN RAMA `feat/wave1-e2-backend-shared` — PENDIENTE REVISIÓN, COMMIT Y AUTORIZACIÓN PARA INICIAR `E2.4` (CIERRE GATE `E2`)**
+**Estado global de la Ola 1:** **ETAPA `E2` COMPLETADA, APROBADA (`GO` QA + SIGN-OFF PROPIETARIO `2026-12-03`) E INTEGRADA EN `main` — PENDIENTE AUTORIZACIÓN EXPLÍCITA PARA INICIAR `E3`**
 
 ---
 
@@ -13,8 +13,8 @@
 | **PLAN** | Planificación detallada Ola 1 | `migration-architect` | **Aprobada** | 100% | Commit `d6041cd` |
 | **E0** | Higiene Git y Gate Técnico (Pre-Código) | `migration-architect`, `database-specialist`, `reports-specialist`, `qa-security` | **Completada y Aprobada** | 100% | Commits `2765de0`, `d6041cd`, `7b050e9`, `24f4e67` |
 | **E1** | Entorno Local y Cimiento PostgreSQL + Flyway | `devops`, `database-specialist`, `qa-security` | **Completada y Aprobada (`GO`)** | 100% | Integrada en `main` (`8b0ea52`); `V1`, `V2` y `TC-DB-01..06` 100% verdes en `jafethsoft_test` |
-| **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security` | **En progreso (`E2.1` `bbf8e60`; `E2.2` `3efcd7d`; `E2.3` aprobada `GO`)** | 75% | Rama `feat/wave1-e2-backend-shared`: `E2.1` (`bbf8e60`), `E2.2` (`3efcd7d`), `E2.3` verificada (`131/131` Surefire + `9/9` Failsafe = `140/140` OK en `jafethsoft_test`, `QA-E2-03` cerrado, 0 hallazgos nuevos); pendiente commit `E2.3` y cierre Gate `E2.4` |
-| **E3** | Módulo `auth` (Login, Sesión, Fuerza Bruta, RBAC) | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E2` |
+| **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security`, `migration-architect` | **Completada y Aprobada (`GO`)** | 100% | Rama `feat/wave1-e2-backend-shared` (`bbf8e60` `E2.1`, `3efcd7d` `E2.2`, `0acbd30` `E2.3` + cierre `E2.4`): `131/131` Surefire + `9/9` Failsafe = `140/140` OK en PG `16.3`, `0` AGPL, `0` secretos, legado intacto, dictamen `GO` (`security-findings.md` §9) |
+| **E3** | Módulo `auth` (Login, Sesión, Fuerza Bruta, RBAC) | `backend-java`, `qa-security` | **Pendiente de autorización** | 0% | Desbloqueada tras cierre `GO` de `E2` (sin iniciar hasta aprobación explícita del propietario) |
 | **E4** | Módulo `treasury` (Backend Caja Menor / Egresos) | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E3` |
 | **E5** | Módulo `reporting` (`recibo_egreso.jrxml` + PDF) | `reports-specialist`, `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E4` |
 | **E6** | Frontend Plataforma Base, Sistema Visual y Auth | `frontend-uiux`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E0` y `E3` |
@@ -163,8 +163,24 @@
     - **Total:** **`140/140` OK** (`0` fallos, `0` errores, `0` omitidos).
   - Auditoría independiente `qa-security`: **`0` Críticos, `0` Altos, `0` Medios, `0` Bajos nuevos**, **`QA-E2-03` cerrado**, **`QA-E2-04` conservado para `E5`**, dictamen **`GO — SUBTAREA E2.3 APROBADA`**.
   - Integridad legado verificada: `legacy-vbnet/` sin cambios; SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`; `0` secretos.
-- **Resultado:** **Completada y Aprobada por QA (`GO`) — Pendiente revisión del propietario, commit en `feat/wave1-e2-backend-shared` y autorización para `E2.4` (cierre formal Gate `E2`).**
-- **Commit propuesto:** `test(shared): agregar pruebas de concurrencia 20 hilos, rollback, precision y zona horaria (E2.3)`
+- **Resultado:** **Completada, Aprobada (`GO`) y Committed en `feat/wave1-e2-backend-shared`.**
+- **Commit asociado:** `0acbd30` (`test(shared): agregar pruebas de concurrencia 20 hilos, rollback, precision y zona horaria (E2.3)`).
+
+### Tarea `E2.4` — Auditoría Consolidada QA/Seguridad y Cierre Documental del Gate `E2` (Rama `feat/wave1-e2-backend-shared`)
+- **Identificador:** `E2.4`
+- **Objetivo:** Ejecutar las verificaciones finales consolidadas sobre el estado commiteado `0acbd30` (`mvn clean verify`, `mvn dependency:tree` 0 AGPL, auditoría de alcance/secretos e integridad de `legacy-vbnet/jafeth.mdb`), emitir el dictamen independiente consolidado del Gate `E2 → E3` y cerrar la documentación de avance de la Etapa `E2`.
+- **Agentes responsables:** `qa-security` (auditoría consolidada y dictamen Gate `E2 → E3`), `migration-architect` (verificación final, integración documental y control de cierre).
+- **Archivos modificados (`2`, únicamente cierre documental):**
+  - `documentation/qa/security-findings.md` (§9 Dictamen Final Consolidado de Salida — Gate `E2` → `E3`)
+  - `documentation/implementation/progress.md` (cierre 100 % de Etapa `E2` y trazabilidad consolidada)
+- **Pruebas / Verificaciones consolidadas ejecutadas (`2026-12-03` sobre commit `0acbd30`):**
+  - `mvn.cmd -B -ntp -f backend/pom.xml clean verify` (Oracle JDK `21.0.6`, UTF-8, `America/Bogota`): **`BUILD SUCCESS` (`30.588 s`)** — Surefire **`131/131` OK** + Failsafe **`9/9` OK** contra PostgreSQL `16.3` (`jafethsoft_test`) = **`140/140` OK** (`0` fallos, `0` errores, `0` omitidos).
+  - `mvn.cmd -B -ntp -f backend/pom.xml dependency:tree` + `git diff bbf8e60..HEAD -- backend/pom.xml` (vacío): **`177` dependencias auditadas, `0` AGPL, `0` `itext`/`lowagie`**, OpenPDF `3.0.5.jaspersoft.1` (`MPL-2.0 OR LGPL-2.1+`), Flyway `12.4.0` (`Apache-2.0`, `DEC-IMPL-13`).
+  - Higiene y alcance (`git diff --stat main..HEAD`): `51` archivos estrictamente en `backend/` y `documentation/`; `0` cambios en `legacy-vbnet/`, `database/`, `frontend/` y `reports/`; `0` `.jar` en `backend/.mvn/`; `0` `.sql` y `0` `.jrxml` en `backend/src/`; `0` secretos reales; `.env` y `backend/target` ignorados por `.gitignore`.
+  - Integridad del legado: SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B` (intacto).
+- **Balance de hallazgos Etapa `E2`:** `0` Críticos, `0` Altos, `0` Medios; `4` ítems cerrados y verificados en `E2` (`QA-E1-05` alcance `E2`, `SEC-E2-01`, `SEC-E2-02`, `QA-E2-03`); `1` Bajo diferido explícitamente (`QA-E2-04` para `E5`/`PD-05`); notas preventivas trazadas para `E3`/`E4`/`E8`.
+- **Resultado:** **Etapa `E2` Completada y Aprobada (`GO` QA + Sign-off formal del propietario el `2026-12-03`) — Integración en `main` mediante `merge --no-ff` autorizada; `E3` sin iniciar hasta autorización explícita.**
+- **Commit asociado:** `docs(e2): registrar auditoria consolidada QA y dictamen GO de cierre Gate E2 (E2.4)` en `feat/wave1-e2-backend-shared` (integrado en `main` con `merge --no-ff`).
 
 ---
 
@@ -173,7 +189,7 @@
 | ID | Módulo | Funcionalidad Original | Implementación Nueva (Ola 1) | Prueba / Validación | Estado | Evidencia |
 |---|---|---|---|---|---|---|
 | **TRZ-W1-01** | `auth` | `frm_controlacceso`, `tbl_usuarios`, `tbl_perfiles`, `encrip` | Login/Logout/Me/Change-Password, `Argon2id`/`BCrypt`, fuerza bruta sin enumeración, RBAC 3 roles | `TC-AUTH-01..05`, `TC-SEC-02/05/06` | `analizado` | `ADR-010`, `wave1-openapi-contract.md`, `test-plan.md` |
-| **TRZ-W1-02** | `shared` | `consecutivo` (`MAX(VAL)+1`), `simbolos()`, formato Windows | `ConsecutiveService` (`SELECT FOR UPDATE`), `MoneyFormatter` (`HALF_UP`), `NumberToWordsService`, `America/Bogota`, `ProblemDetail` | `TC-CON-01..03`, `TC-MON-01/03`, `TC-NTW-01..04` | `probado` | `bbf8e60` (`E2.1`), `3efcd7d` (`E2.2`), `E2.3` (`131/131` Surefire + `9/9` Failsafe = `140/140` OK en PG `16.3`, QA `GO` en `security-findings.md` §8); pendiente cierre formal Gate `E2.4` |
+| **TRZ-W1-02** | `shared` | `consecutivo` (`MAX(VAL)+1`), `simbolos()`, formato Windows | `ConsecutiveService` (`SELECT FOR UPDATE`), `MoneyFormatter` (`HALF_UP`), `NumberToWordsService`, `America/Bogota`, `ProblemDetail` | `TC-CON-01..03`, `TC-MON-01/03`, `TC-NTW-01..04` | `aprobado` | `bbf8e60` (`E2.1`), `3efcd7d` (`E2.2`), `0acbd30` (`E2.3`) + cierre `E2.4`: `140/140` OK en PG `16.3`, `0` AGPL, `module-shared.md`, dictamen `GO` (`security-findings.md` §9) + sign-off formal propietario (`2026-12-03`) |
 | **TRZ-W1-03** | `treasury` | `frm_cajamenor.btn_grabar_Click`, `cajamenor` | Provisional, `POST /egresos` (`>= $1.000`, atómico, `ADMIN`/`SELLER`), listado filtrable y detalle (3 roles) | `TC-DB-01..06`, `TC-RBAC-01..04`, `TC-MON-02`, `TC-CON-04` | `analizado` | `wave1-openapi-contract.md`, `postgresql-target-model.md` |
 | **TRZ-W1-04** | `treasury` | `frm_cajamenor.btn_anular_Click` | `POST /egresos/{numero}/anular` (solo `ADMIN`, motivo obligatorio, conserva registro, sin `PUT`/`PATCH`/`DELETE`) | `TC-IMM-01..05`, `TC-SEC-01` | `analizado` | `ADR-003`, `wave1-openapi-contract.md`, `test-plan.md` |
 | **TRZ-W1-05** | `reporting` | `rpt_egreso.rpt`, `frm_rpt_egreso` | `reports/templates/recibo_egreso.jrxml` (JR 7.1.1 + OpenPDF 3.x + Liberation Sans) + `GET /egresos/{numero}/pdf` | `TC-PDF-01..05` | `analizado` | `report-mapping.md`, `ADR-011`, `test-plan.md` |

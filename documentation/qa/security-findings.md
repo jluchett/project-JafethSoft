@@ -2,8 +2,8 @@
 
 **Responsable independiente:** Especialista de QA y Seguridad (`qa-security`)  
 **Última actualización:** 2026-12-03  
-**Etapa actual:** Ola 1 (Piloto) — **Cierre de Subtarea `E2.3` (Pruebas de integración reales en PostgreSQL `16.3` `jafethsoft_test`: `ConsecutiveServiceIT`, `BogotaTimeAndPrecisionIT` y remediación `QA-E2-03` en `feat/wave1-e2-backend-shared`)** *(secciones históricas de `E1`, `E2.1` y `E2.2` preservadas en §1–§7)*  
-**Ramas auditadas:** `feat/wave1-e1-db-env` (`E1`), `feat/wave1-e2-backend-shared` (`E2.1`, `E2.2`, `E2.3`)  
+**Etapa actual:** Ola 1 (Piloto) — **Cierre Consolidado de Etapa `E2` / Subtarea `E2.4` — Dictamen Final de Gate `E2` → `E3`** (`feat/wave1-e2-backend-shared`: commits `bbf8e60` `E2.1`, `3efcd7d` `E2.2`, `0acbd30` `E2.3`; `main` intacta en `8b0ea52`) *(secciones históricas de `E1`, `E2.1`, `E2.2` y `E2.3` preservadas intactas en §1–§8)*  
+**Ramas auditadas:** `feat/wave1-e1-db-env` (`E1`), `feat/wave1-e2-backend-shared` (`E2.1`, `E2.2`, `E2.3`, `E2.4`)  
 **Referencias vinculantes:**
 - [test-plan.md](test-plan.md) (`TC-DB-01` a `TC-DB-06`, §5 Criterios de Bloqueo)
 - [postgresql-target-model.md](../architecture/postgresql-target-model.md)
@@ -321,3 +321,47 @@
 - **Integridad de alcance, secretos y legado:** Cambios estrictamente acotados a `MoneyFormatter.java`, `MoneyFormatterTest.java`, `ConsecutiveServiceIT.java`, `BogotaTimeAndPrecisionIT.java`, `documentation/implementation/module-shared.md` y `documentation/qa/security-findings.md`; `0` secretos reales; `backend/pom.xml`, `database/` y `legacy-vbnet/` intactos; SHA-256 de `legacy-vbnet/jafeth.mdb` verificado (`3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`).
 - **Dictamen Formal de Subtarea `E2.3`:** **`GO — SUBTAREA E2.3 APROBADA`**.
 - **Siguiente paso habilitado:** Únicamente resta el cierre formal del **Gate `E2.4`** (consolidación de evidencia de etapa `E2` y verificación final de salida) antes de someter **`E2`** a integración.
+
+---
+
+## 9. Dictamen Final Consolidado de Salida — Gate `E2` → `E3` (`Subtarea E2.4`)
+
+**Fecha de dictamen consolidado:** `2026-12-03`  
+**Rama auditada:** `feat/wave1-e2-backend-shared` (commits consolidados: `bbf8e60` `E2.1`, `3efcd7d` `E2.2`, `0acbd30` `E2.3`)  
+**Rama base verificada:** `main` intacta en `8b0ea52` (`merge(e1)`)  
+**Evidencia consolidada final:** Ejecución real `mvn clean verify` sobre el estado commiteado `0acbd30` (`2026-12-03T13:20:26-05:00`, `BUILD SUCCESS` en `30.588 s`, Oracle JDK `21.0.6`, `UTF-8`, `America/Bogota`, Spring Boot `4.1.3`, Flyway `12.4.0`, PostgreSQL `16.3` `jafethsoft_test`).
+
+### 9.1 Matriz Consolidada de Verificación — Criterios del Gate `E2` → `E3` (`test-plan.md` §5.2)
+
+| # | Criterio de Salida (`test-plan.md` §5.2 / `ADR-001`, `ADR-007`, `ADR-008`, `ADR-011`, `DEC-IMPL-13`) | Alcance Verificado | Resultado Independiente | Evidencia Consolidada Verificada |
+|---|---|---|---|---|
+| 1 | **`mvn clean verify` verde en `shared` (Surefire + Failsafe)** | Ejecución completa sobre estado commiteado `0acbd30` en JDK `21.0.6` (`UTF-8`, `America/Bogota`) contra PostgreSQL `16.3` (`jafethsoft_test`) | **APROBADO (`140/140`)** | `BUILD SUCCESS` (`30.588 s`, `2026-12-03T13:20:26-05:00`). **Surefire `131/131`:** `StackCompatibilitySmokeTest` (`2`), `ConsecutiveServiceTest` (`9`), `MoneyFormatterTest` (`25`), `NumberToWordsServiceTest` (`56`), `FlywaySecurityConfigTest` (`22`), `GlobalExceptionHandlerTest` (`12`), `ModularArchitectureTest` (`5`). **Failsafe `9/9`:** `ApplicationContextAndFlywayIT` (`2`), `BogotaTimeAndPrecisionIT` (`2`), `ConsecutiveServiceIT` (`5`). `0` fallos, `0` errores, `0` omitidos. |
+| 2 | **ArchUnit sin violaciones (`TC-NTW-04`, `ADR-001`)** | Aislamiento de `shared`, ausencia de ciclos entre módulos, `shared.domain` 100 % puro sin frameworks, reglas de frontera en controladores | **APROBADO (`5/5`)** | `ModularArchitectureTest`: `5/5` OK (`1.485 s`); `auth/`, `treasury/` y `reporting/` contienen únicamente `package-info.java`. |
+| 3 | **Precisión COP, `HALF_UP`, Letras RAE y `America/Bogota` (`TC-MON-01`, `TC-MON-03`, `TC-NTW-01..03`, `ADR-008`)** | Redondeo `HALF_UP` sin mutar `NUMERIC(14,2)` en BD, dígitos ASCII independientes del `Locale` (`QA-E2-03` cerrado), ortografía RAE sin defectos de `simbolos()`, borde de medianoche `23:30-05:00` en `TIMESTAMPTZ` | **APROBADO** | `MoneyFormatterTest` (`25/25`), `NumberToWordsServiceTest` (`56/56`), `BogotaTimeAndPrecisionIT` (`2/2` en PostgreSQL `16.3`). |
+| 4 | **Consecutivos atómicos, concurrencia `>= 20` hilos y rollback sin huecos (`TC-CON-01..03`, `ADR-007`)** | Lectura provisional sin bloqueo, 20 hilos simultáneos bajo `SELECT ... FOR UPDATE` + `lock_timeout = '5s'`, rollback transaccional sin huecos fantasma y `Propagation.MANDATORY` | **APROBADO** | `ConsecutiveServiceTest` (`9/9`) + `ConsecutiveServiceIT` (`5/5` en PostgreSQL `16.3`, conjunto exacto `{101..120}`, `0` duplicados/huecos). |
+| 5 | **Invariancia de licencias y stack (`ADR-011`, `DEC-IMPL-13`, `TC-SEC-08`)** | Sin cambios en `backend/pom.xml` desde `E2.1`; `0` dependencias AGPL / iText / lowagie; coexistencia Jackson 3 (`3.1.8`) + Jackson 2 (`2.21.8`); Flyway `12.4.0` (Apache 2.0); `0` `.jar` en `.mvn/`, `0` `.sql` y `0` `.jrxml` en `backend/src/` | **APROBADO** | `git diff bbf8e60..HEAD -- backend/pom.xml` **vacío**; auditoría de `177` artefactos (`0` AGPL / `0` `itext` / `0` `lowagie`, OpenPDF `3.0.5.jaspersoft.1` `MPL-2.0 OR LGPL-2.1+`); `0` `.jar` en `backend/.mvn/`; `0` `.sql` y `0` `.jrxml` en `backend/src/`; `backend/target/classes/db/migration/` contiene exactamente `V1` (`11.302 B`) y `V2` (`5.991 B`). |
+| 6 | **Protección Flyway, RFC 9457 y Anti-Log-Injection (`QA-E1-05`, `TC-DB-06`, `TC-SEC-07`)** | `clean-disabled: true` literal en `application.yml`, `dev` y `prod`; guarda `SafeTestFlywayCleanGuard` validando `DataSource` principal y efectivo de Flyway (`SEC-E2-01` cerrado); `ProblemDetail` `500` sin stack trace/SQL y `correlationId` único/sanitizado (`SEC-E2-02` cerrado) | **APROBADO** | `FlywaySecurityConfigTest` (`22/22`), `GlobalExceptionHandlerTest` (`12/12`), `ApplicationContextAndFlywayIT` (`2/2` con `clean`/`migrate`/idempotencia/`validate`). |
+| 7 | **Auditoría transversal de secretos, alcance e integridad del legado (`main..HEAD`)** | `0` secretos reales en `backend/` y `documentation/`; `0` cambios en `legacy-vbnet/`, `database/`, `frontend/` y `reports/`; sin adelantar lógica de `E3`/`E4`/`E5`; SHA-256 de `jafeth.mdb` intacto | **APROBADO** | `git diff --stat main..HEAD` (`51` archivos estrictamente en `backend/` y `documentation/`); `git diff --name-only main..HEAD -- legacy-vbnet/ database/ frontend/ reports/` vacío; escaneo regex de secretos con `0` hallazgos; SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`. |
+
+### 9.2 Balance Consolidado de Hallazgos de la Etapa `E2` y Seguimiento Trazado
+
+| Indicador de Hallazgos (Etapa `E2`: `E2.1`–`E2.4`) | Cantidad | Detalle y Trazabilidad |
+|---|---|---|
+| **Hallazgos Críticos (Bloqueantes absolutos)** | **0** | Ninguno detectado en toda la Etapa `E2`. |
+| **Hallazgos Altos (Bloqueantes)** | **0** | Ninguno detectado en toda la Etapa `E2`. |
+| **Hallazgos Medios** | **0** | Ninguno detectado en toda la Etapa `E2`. |
+| **Hallazgos Bajos cerrados en `E2`** | **4** | `QA-E1-05` (alcance `E2`: YAML `clean-disabled: true` + corrida e idempotencia Flyway `12.4.0`, cerrado en `E2.1`), `SEC-E2-01` (guarda `DataSource` efectivo Flyway, cerrado en `E2.2`), `SEC-E2-02` (unicidad `correlationId` sin filtro, cerrado en `E2.2`), `QA-E2-03` (`Locale.ROOT` en `MoneyFormatter`, cerrado en `E2.3`). |
+| **Hallazgos Bajos abiertos propios de `E2`** | **1** *(diferido explícitamente, no bloqueante)* | **`QA-E2-04`** (Baja — reglas gramaticales de singular y `"DE"` para sufijos alternos a `"PESOS M/L"` en `NumberToWordsService`, diferido explícitamente a **`E5` / cierre de `PD-05`**). |
+| **Ítems de seguimiento heredados de `E1` y notas preventivas (no bloqueantes para `E2`)** | **Trazados** | **`SEC-E1-01`** (refuerzo en `AdminBootstrapRunner` para rechazar vacío/`CHANGE_ME` en **`E3`**), **`SEC-E1-03`** (Baja — rol runtime BD sin `DELETE`/`TRUNCATE` en **`E8`**), sub-ítem documental Docker tag/digest CI de **`QA-E1-05`** (**`E8`**) y notas preventivas de **`E3`** (`GlobalExceptionHandler` + Spring Security `401`/`403`), **`E4`** (retirar `.allowEmptyShould(true)` en `ModularArchitectureTest` + pruebas HTTP de `TC-CON-02/04`, `TC-MON-02/03`) y **`E8`** (build final del JAR en SO destino Linux por `brotli4j`). |
+
+### 9.3 Dictamen Formal de Salida — Gate `E2` → `E3`
+
+- **Dictamen Formal:** **`GO — ETAPA E2 APROBADA Y CERRADA`**.
+- **Justificación objetiva:** El 100 % de los criterios del Gate `E2` → `E3` (`test-plan.md` §5.2) cuentan con evidencia independiente y reproducible sobre el estado commiteado `0acbd30` (`140/140` pruebas en verde contra Java `21.0.6` y PostgreSQL `16.3` `jafethsoft_test`), `0` hallazgos Críticos/Altos/Medios abiertos, `0` dependencias AGPL/iText, `0` secretos en el repositorio y preservación íntegra de `database/` y `legacy-vbnet/`.
+- **Condiciones operativas previas recomendadas para iniciar `E3` (una vez que el propietario autorice `E3`):**
+  1. **Integración limpia de `E2`:** Integrar la rama `feat/wave1-e2-backend-shared` en `main` tras la aprobación del propietario y abrir una rama dedicada para `E3` (`auth` + Spring Security).
+  2. **Controles de seguridad obligatorios desde el primer commit de `E3` (`ADR-010`, `test-plan.md` §1 y §4.4):**
+     - Configurar Spring Security con sesión HTTP stateful (`HttpOnly`, `SameSite=Lax`, `Secure=true` en `prod`), `sessionFixation().changeSessionId()`, CSRF SPA activo (`CookieCsrfTokenRepository.withHttpOnlyFalse()` + `XorCsrfTokenRequestAttributeHandler`, **prohibido `.csrf().disable()`**) y `DelegatingPasswordEncoder` con `Argon2id` (`org.bouncycastle:bcprov-jdk18on`, licencia MIT — auditar `dependency:tree` tras añadir dependencias en `E3`).
+     - Asegurar que `GlobalExceptionHandler` no intercepte `AccessDeniedException` ni `AuthenticationException` en `@ExceptionHandler(Exception.class)` (delegar a `AccessDeniedHandler` / `AuthenticationEntryPoint` devolviendo `403`/`401` en RFC 9457).
+     - Aplicar en `AdminBootstrapRunner` la validación *fail-fast* completa (`SEC-E1-01`: rechazar valores vacíos, `< 12` caracteres o placeholders `CHANGE_ME`, sin imprimir secretos en logs) e implementar `must_change_password = true` con guardia `403` (`PASSWORD_CHANGE_REQUIRED`) y `POST /api/v1/auth/change-password`.
+     - Garantizar anti-enumeración estricta (`401` uniforme + `DUMMY_PASSWORD_HASH`), bloqueo temporal (`5` fallos / `15 min` en PostgreSQL) y *rate limiting* por IP (`20 req / 15 min` → `429` + `Retry-After`) verificados en `TC-AUTH-01..05`.
