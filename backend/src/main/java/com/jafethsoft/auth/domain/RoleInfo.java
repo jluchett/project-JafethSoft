@@ -1,15 +1,20 @@
 package com.jafethsoft.auth.domain;
 
+import java.io.Serial;
+import java.io.Serializable;
 import java.util.Objects;
 
 /**
- * Representacion inmutable de dominio de un perfil operativo del catalogo {@code perfiles}.
+ * Representacion inmutable y serializable de dominio de un perfil operativo del catalogo {@code perfiles}.
  */
 public record RoleInfo(
         Long id,
         String codigo,
         String nombre,
-        String authority) {
+        String authority) implements Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     public RoleInfo {
         Objects.requireNonNull(id, "id no puede ser nulo");

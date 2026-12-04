@@ -7,7 +7,7 @@ import com.jafethsoft.shared.domain.exception.DomainException;
  */
 public class InvalidCredentialsException extends DomainException {
 
-    public static final String ERROR_TYPE = "invalid-credentials";
+    public static final String ERROR_TYPE = "authentication-failed";
 
     public InvalidCredentialsException() {
         this("Credenciales inválidas.");

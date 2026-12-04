@@ -82,6 +82,7 @@ public interface JpaUsuarioRepository extends JpaRepository<UsuarioEntity, Long>
                 updated_at = CAST(:now AS TIMESTAMPTZ),
                 updated_by = CAST(:updatedBy AS BIGINT)
             WHERE id = :userId
+              AND activo = TRUE
             """, nativeQuery = true)
     int updatePasswordAndClearMustChange(
             @Param("userId") Long userId,

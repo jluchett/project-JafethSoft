@@ -1,6 +1,7 @@
 package com.jafethsoft.auth.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jafethsoft.auth.domain.AuthUserAccount;
 import com.jafethsoft.auth.domain.RoleCatalogPort;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -230,11 +232,35 @@ class UsuarioPersistenceIT {
                 userId);
         assertThat(updatedByInDb).isEqualTo(userId);
 
-        // Cuenta desactivada no debe permitir recordSuccessfulLogin
-        jdbcTemplate.update("UPDATE usuarios SET activo = FALSE WHERE id = ?", userId);
+        // Cuenta desactivada no debe permitir recordSuccessfulLogin ni updatePasswordAndClearMustChange (SEC-E3-04)
+        jdbcTemplate.update("UPDATE usuarios SET activo = FALSE, must_change_password = TRUE WHERE id = ?", userId);
         Integer inactiveLogin = newRequiresNewTx().execute(status ->
                 userAccountPort.recordSuccessfulLogin(userId, changeTime.plusSeconds(30)));
         assertThat(inactiveLogin).isZero();
+
+        String rejectedHash = passwordEncoder.encode("OtraClaveRechazada2026!");
+        Integer inactivePasswordUpdate = newRequiresNewTx().execute(status ->
+                userAccountPort.updatePasswordAndClearMustChange(userId, rejectedHash, changeTime.plusSeconds(45), userId));
+        assertThat(inactivePasswordUpdate).isZero();
+
+        AuthUserAccount unchangedInactive = userAccountPort.findById(userId).orElseThrow();
+        assertThat(unchangedInactive.passwordHash()).isEqualTo(newHash);
+        assertThat(unchangedInactive.mustChangePassword()).isTrue();
+    }
+
+    @Test
+    void shouldRejectNonPositiveMaxAttemptsInRecordFailedLoginAttempt() {
+        AuthUserAccount created = insertAdmin("030", "ADMIN GUARD TEST");
+        Instant now = Instant.parse("2026-12-04T16:00:00Z");
+
+        assertThatThrownBy(() -> userAccountPort.recordFailedLoginAttempt(
+                created.id(),
+                (short) 0,
+                now,
+                now.plus(15, ChronoUnit.MINUTES)))
+                .isInstanceOf(InvalidDataAccessApiUsageException.class)
+                .hasCauseInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("maxAttempts");
     }
 
     private AuthUserAccount insertAdmin(String codigo, String nombre) {

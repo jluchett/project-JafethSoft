@@ -41,7 +41,10 @@ class AuthSecurityYamlConfigTest {
         assertThat(props.getProperty("app.auth.cookie.secure")).isEqualTo("${COOKIE_SECURE:false}");
         assertThat(props.getProperty("app.auth.cookie.same-site")).isEqualTo("${COOKIE_SAME_SITE:Lax}");
         assertThat(props.getProperty("app.auth.cors.allowed-origins"))
-                .isEqualTo("${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173}");
+                .isEqualTo("${APP_CORS_ALLOWED_ORIGINS:}");
+        assertThat(raw)
+                .as("application.yml no debe contener defaults localhost en CORS (SEC-E3-01)")
+                .doesNotContain("localhost:5173");
         assertThat(props.getProperty("app.auth.session.max-absolute-hours"))
                 .isEqualTo("${SESSION_MAX_ABSOLUTE_HOURS:8}");
         assertThat(props.getProperty("app.auth.brute-force.max-failed-attempts"))
@@ -67,6 +70,12 @@ class AuthSecurityYamlConfigTest {
         assertLiteralProperty(props, raw, "server.servlet.session.cookie.secure", "true", "secure: true");
         assertLiteralProperty(props, raw, "app.auth.cookie.secure", "true", "secure: true");
         assertLiteralProperty(props, raw, "app.auth.bootstrap.enabled", "true", "enabled: true");
+        assertThat(props.getProperty("app.auth.cors.allowed-origins"))
+                .as("application-prod.yml debe fijar CORS fail-closed sin defaults localhost (SEC-E3-01)")
+                .isEqualTo("${APP_CORS_ALLOWED_ORIGINS:}");
+        assertThat(raw)
+                .as("application-prod.yml no debe referenciar localhost")
+                .doesNotContain("localhost");
 
         List<String> secureLines = raw.lines()
                 .filter(line -> line.trim().startsWith("secure:"))
@@ -85,6 +94,8 @@ class AuthSecurityYamlConfigTest {
         String devRaw = readYamlRaw("application-dev.yml");
         assertLiteralProperty(devProps, devRaw, "spring.flyway.clean-disabled", "true", "clean-disabled: true");
         assertThat(devProps.getProperty("app.auth.bootstrap.enabled")).isEqualTo("true");
+        assertThat(devProps.getProperty("app.auth.cors.allowed-origins"))
+                .isEqualTo("${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173}");
 
         Properties testProps = loadYamlProperties("application-test.yml");
         assertThat(testProps.getProperty("app.auth.bootstrap.enabled")).isEqualTo("false");

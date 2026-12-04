@@ -100,6 +100,10 @@ public class AdminBootstrapService {
             throw new IllegalStateException(
                     "Bootstrap inicial abortado: APP_BOOTSTRAP_ADMIN_CODE es obligatorio cuando la tabla usuarios está vacía.");
         }
+        if (containsControlCharacter(rawCode)) {
+            throw new IllegalStateException(
+                    "Bootstrap inicial abortado: APP_BOOTSTRAP_ADMIN_CODE contiene caracteres de control no permitidos.");
+        }
         String trimmed = rawCode.trim();
         if (trimmed.isEmpty() || trimmed.length() > MAX_ADMIN_CODE_LENGTH) {
             throw new IllegalStateException(
@@ -114,6 +118,10 @@ public class AdminBootstrapService {
             throw new IllegalStateException(
                     "Bootstrap inicial abortado: APP_BOOTSTRAP_ADMIN_NAME es obligatorio cuando la tabla usuarios está vacía.");
         }
+        if (containsControlCharacter(rawName)) {
+            throw new IllegalStateException(
+                    "Bootstrap inicial abortado: APP_BOOTSTRAP_ADMIN_NAME contiene caracteres de control no permitidos.");
+        }
         String trimmed = rawName.trim();
         if (trimmed.isEmpty() || trimmed.length() > MAX_ADMIN_NAME_LENGTH) {
             throw new IllegalStateException(
@@ -121,6 +129,15 @@ public class AdminBootstrapService {
                             + MAX_ADMIN_NAME_LENGTH + " caracteres.");
         }
         return trimmed;
+    }
+
+    private boolean containsControlCharacter(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            if (Character.isISOControl(value.charAt(i))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String validateAdminPassword(String rawPassword) {

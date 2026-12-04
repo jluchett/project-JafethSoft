@@ -41,6 +41,16 @@ class ModularArchitectureTest {
                     .allowEmptyShould(true);
 
     @ArchTest
+    static final ArchRule domainLayerShouldNotDependOnSpringOrJpa =
+            noClasses()
+                    .that().resideInAPackage("..domain..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "org.springframework..",
+                            "jakarta.persistence..")
+                    .because("La capa domain debe permanecer libre de dependencias de Spring y Jakarta Persistence (ADR-001).")
+                    .allowEmptyShould(true);
+
+    @ArchTest
     static final ArchRule webLayerShouldNotDependOnInfrastructureLayer =
             noClasses()
                     .that().resideInAPackage("..web..")

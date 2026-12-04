@@ -299,18 +299,11 @@ class AdminBootstrapServiceTest {
         assertNoSecretInLogs(rawPassword);
     }
 
-    @Test
-    void shouldSanitizeControlCharactersFromAdminCodeBeforeLogging() {
+    @ParameterizedTest
+    @ValueSource(strings = {"001\r\nFAKE", "001\nBAD", "001\u0000NULL", "001\tTAB"})
+    void shouldRejectControlCharactersInAdminCode(String codeWithControl) {
         String rawPassword = "BootstrapAdmin#Secret2026!";
-        String codeWithControl = "001\r\nFAKE";
         when(userAccountPort.countUsers()).thenReturn(0L);
-        when(roleCatalogPort.findRoleByAuthority("ROLE_ADMIN")).thenReturn(Optional.of(ADMIN_ROLE));
-        when(userAccountPort.insertBootstrapAdminIfAbsent(
-                eq(codeWithControl),
-                eq("ADMINISTRADOR"),
-                anyString(),
-                eq("ROLE_ADMIN")))
-                .thenReturn(true);
 
         AdminBootstrapService service = new AdminBootstrapService(
                 userAccountPort,
@@ -318,17 +311,34 @@ class AdminBootstrapServiceTest {
                 passwordEncoder,
                 propertiesWithBootstrap(codeWithControl, "ADMINISTRADOR", rawPassword));
 
-        assertThat(service.bootstrapIfEmpty()).isTrue();
-        assertThat(logAppender.list)
-                .hasSize(1)
-                .first()
-                .satisfies(event -> {
-                    assertThat(event.getFormattedMessage())
-                            .contains("001FAKE")
-                            .doesNotContain("\r")
-                            .doesNotContain("\n")
-                            .doesNotContain(rawPassword);
-                });
+        assertThatThrownBy(service::bootstrapIfEmpty)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("caracteres de control")
+                .hasMessageNotContaining(rawPassword);
+
+        verify(userAccountPort, never()).insertBootstrapAdminIfAbsent(anyString(), anyString(), anyString(), anyString());
+        assertNoSecretInLogs(rawPassword);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ADMIN\r\nINJECTED", "ADMIN\nLINE", "ADMIN\u0000ZERO"})
+    void shouldRejectControlCharactersInAdminName(String nameWithControl) {
+        String rawPassword = "BootstrapAdmin#Secret2026!";
+        when(userAccountPort.countUsers()).thenReturn(0L);
+
+        AdminBootstrapService service = new AdminBootstrapService(
+                userAccountPort,
+                roleCatalogPort,
+                passwordEncoder,
+                propertiesWithBootstrap("001", nameWithControl, rawPassword));
+
+        assertThatThrownBy(service::bootstrapIfEmpty)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("caracteres de control")
+                .hasMessageNotContaining(rawPassword);
+
+        verify(userAccountPort, never()).insertBootstrapAdminIfAbsent(anyString(), anyString(), anyString(), anyString());
+        assertNoSecretInLogs(rawPassword);
     }
 
     private AuthProperties propertiesWithBootstrap(String code, String name, String password) {

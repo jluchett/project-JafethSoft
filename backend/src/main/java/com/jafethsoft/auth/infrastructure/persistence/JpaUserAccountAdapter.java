@@ -137,6 +137,9 @@ public class JpaUserAccountAdapter implements UserAccountPort, RoleCatalogPort {
         Objects.requireNonNull(userId, "userId no puede ser nulo");
         Objects.requireNonNull(now, "now no puede ser nulo");
         Objects.requireNonNull(lockUntil, "lockUntil no puede ser nulo");
+        if (maxAttempts < 1) {
+            throw new IllegalArgumentException("maxAttempts debe ser >= 1");
+        }
         return usuarioRepository.recordFailedLoginAttempt(userId, maxAttempts, now, lockUntil);
     }
 
