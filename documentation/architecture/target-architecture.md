@@ -18,7 +18,7 @@
    - La anulación conserva el registro original e incluye obligatoriamente **usuario, fecha, hora y motivo**.
    - Todos los documentos anulados (en interfaz y PDF) mostrarán: aviso superior **`DOCUMENTO ANULADO`**, marca de agua diagonal **`ANULADO`** o **`ANULADA`** según corresponda, y los datos de auditoría (**usuario, fecha, hora y motivo**).
    - Estas restricciones se aplican en **backend y frontend** (Spring Security y reglas de negocio en backend, más controles coherentes en React).
-4. **Seguridad y autorización aplicadas en backend y frontend *(Decisión confirmada)*:** Spring Security 6 + reglas de negocio en capa `application` hacen cumplir la matriz definitiva de permisos (`01 Administrador`, `02 Contador`, `03 Vendedor`) y las reglas comerciales confirmadas (sin IVA, sin descuentos, monto mínimo `\$1.000` COP en caja menor, prohibición de anular facturas con abonos activos), acompañadas de controles coherentes en React (jamás confiando solo en el frontend).
+4. **Seguridad y autorización aplicadas en backend y frontend *(Decisión confirmada)*:** Spring Security 7 (`7.1.3` en BOM Spring Boot `4.1.3`) + reglas de negocio en capa `application` hacen cumplir la matriz definitiva de permisos (`01 Administrador`, `02 Contador`, `03 Vendedor`) y las reglas comerciales confirmadas (sin IVA, sin descuentos, monto mínimo `\$1.000` COP en caja menor, prohibición de anular facturas con abonos activos), acompañadas de controles coherentes en React (jamás confiando solo en el frontend).
 5. **Asignación atómica y continuidad de consecutivos *(Decisión confirmada)*:** Tabla de control de consecutivos + `SELECT ... FOR UPDATE` dentro de la misma transacción del guardado del documento + restricción `UNIQUE`. Se conservará la continuidad de la numeración del sistema anterior; los números iniciales definitivos serán provistos por el propietario antes de la puesta en producción (no se fijan todavía valores definitivos). Prohibido `MAX(numero) + 1` sin bloqueo transaccional.
 6. **Precisión financiera, presentación monetaria y zona horaria *(Decisión confirmada)*:**
    - Moneda **COP**, zona horaria **`America/Bogota`** (`TIMESTAMPTZ` para eventos con hora y `DATE` para fechas calendario como `vencimiento`).
@@ -126,7 +126,7 @@ Dentro de una única transacción `@Transactional` en `billing` (`POST /api/v1/f
 
 | Módulo | Endpoints proyectados | Roles permitidos |
 |---|---|---|
-| `auth` *(Piloto)* | `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `POST /api/v1/auth/change-password` | Público (login) / Autenticado (`ADR-010`) |
+| `auth` *(Piloto)* | `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `POST /api/v1/auth/change-password` | Público (`csrf`, `login` con CSRF) / Autenticado (`ADR-010`, `DEC-IMPL-14`) |
 | `auth` *(Ola 2)* | `GET/POST/PUT/PATCH /api/v1/usuarios`, `GET /api/v1/perfiles` | Solo `ADMIN` |
 | `treasury` *(Piloto)* | `GET /api/v1/egresos`, `GET /api/v1/egresos/siguiente-numero-provisional`, `GET /api/v1/egresos/{numero}`, `GET /api/v1/egresos/{numero}/pdf` | `ADMIN`, `ACCOUNTANT`, `SELLER` |
 | `treasury` *(Piloto)* | `POST /api/v1/egresos` *(valida mínimo `\$1.000` COP en backend)* | `ADMIN`, `SELLER` |

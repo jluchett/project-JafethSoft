@@ -18,7 +18,7 @@
 4. **Transporte de sesión, CSRF SPA y ciclo de vida (`ADR-010`, `DEC-IMPL-14`):**
    - Sesión HTTP server-side con Cookie **`HttpOnly; Secure; SameSite=Lax`** (`Secure=true` literal en `prod`), timeout de inactividad **`30m`** y expiración absoluta máxima **`8h`** desde el inicio de sesión (`JAFETH_SESSION_CREATED_AT`), + protección CSRF SPA (`CookieCsrfTokenRepository.withHttpOnlyFalse()` + `SpaCsrfTokenRequestHandler` / `XorCsrfTokenRequestAttributeHandler`).
    - La SPA inicializa la cookie `XSRF-TOKEN` mediante **`GET /api/v1/auth/csrf`** (`204 No Content`, público). **Todas** las peticiones mutantes (`POST`), incluido **`POST /api/v1/auth/login`**, exigen la cabecera `X-XSRF-TOKEN` (protección contra *Login CSRF*). Prohibido almacenar tokens o credenciales en `localStorage`/`sessionStorage`.
-   - En cada petición autenticada sobre `/api/v1/**`, el backend revalida en BD el estado liviano (`activo`, `must_change_password`): si `activo = false`, invalida inmediatamente la sesión (`401`); si `must_change_password = true`, restringe el acceso a `/api/v1/auth/{me,logout,change-password,csrf}` devolviendo `403 Forbidden` (`https://jafethsoft.local/problems/password-change-required`) en recursos operativos.
+   - En **toda** petición autenticada con identidad de usuario, el backend revalida `activo` en BD: si `activo = false`, invalida inmediatamente la sesión, expira la cookie y responde `401`. Adicionalmente, sobre `/api/v1/**` (evaluado con `PathPatternRequestMatcher`, inmune a *percent-encoding* CWE-436 / `SEC-E3-05`), si `must_change_password = true`, restringe el acceso a `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`, `POST /api/v1/auth/change-password` y `GET /api/v1/auth/csrf`, devolviendo `403 Forbidden` (`https://jafethsoft.local/problems/password-change-required`) en recursos operativos.
 5. **Inmutabilidad estructural (`DC-04`, `ADR-003`):** El recurso `/api/v1/egresos` **NO expone** métodos `PUT`, `PATCH` ni `DELETE`. Cualquier invocación a esos verbos debe retornar `405 Method Not Allowed` (o `404`).
 
 ---
@@ -84,12 +84,12 @@ Todos los errores `4xx` y `5xx` devuelven un objeto `ProblemDetail` sin stack tr
   ```
 - **Protección contra fuerza bruta y rate limit (`ADR-010`, `DEC-IMPL-14`):**
   - Bloqueo temporal por cuenta en PostgreSQL: `5` intentos fallidos consecutivos → `15` minutos de bloqueo (`failed_login_attempts` actualizado atómicamente, `locked_until`), con respuesta uniforme `401` + verificación contra `DUMMY_PASSWORD_HASH` Argon2id real.
-  - Rate limiter en memoria por IP (`20` solicitudes / `15` min por `request.getRemoteAddr()`, `server.forward-headers-strategy: none` por defecto para impedir spoofing vía `X-Forwarded-For`, con `Clock` inyectable, purga automática de ventanas expiradas y cota máxima determinista de entradas contra OOM).
+  - Rate limiter en memoria por IP (`20` solicitudes / `15` min por `request.getRemoteAddr()`, `server.forward-headers-strategy: none` por defecto para impedir spoofing vía `X-Forwarded-For`, emparejado por `PathPatternRequestMatcher` inmune a *percent-encoding* CWE-436, con `Clock` inyectable, purga automática de ventanas expiradas y cota máxima determinista de `10_000` entradas contra OOM).
 - **Errores:** `400` (campos vacíos/longitud inválida), `401` (credenciales inválidas, usuario inactivo o cuenta bloqueada temporalmente — respuesta idéntica sin enumeración), `403` (fallo CSRF), `429` (límite de intentos por IP con `Retry-After`).
 
 ### 3.2 `POST /api/v1/auth/logout`
 - **Acceso:** Autenticado (`ADMIN`, `ACCOUNTANT`, `SELLER`; requiere `X-XSRF-TOKEN`, permitido incluso con `mustChangePassword == true`).
-- **Response:** `204 No Content` (invalida sesión en servidor, expira cookie de sesión y rota CSRF).
+- **Response:** `204 No Content` (`Cache-Control: no-store`; invalida sesión en servidor, desregistra sesión activa, expira cookie `JSESSIONID` con `Max-Age=0` y limpia/expira la cookie `XSRF-TOKEN`).
 - **Errores:** `401` si no hay sesión activa, `403` si falla CSRF.
 
 ### 3.3 `GET /api/v1/auth/me`
@@ -100,7 +100,7 @@ Todos los errores `4xx` y `5xx` devuelven un objeto `ProblemDetail` sin stack tr
 ### 3.4 `POST /api/v1/auth/change-password`
 - **Acceso:** Autenticado (`ADMIN`, `ACCOUNTANT`, `SELLER`; requiere `X-XSRF-TOKEN`, permitido incluso cuando `mustChangePassword == true`).
 - **Request:** `{ "currentPassword": "********", "newPassword": "************" }` (`currentPassword` `@NotBlank` máx. `128`; `newPassword` `@NotBlank`, longitud **`12` a `128` caracteres** acorde a `Argon2id`, no solo espacios y distinta de la contraseña actual).
-- **Comportamiento (`DEC-IMPL-14`):** Valida contraseña actual (`401` si no coincide), actualiza `password_hash` con `Argon2id`, establece `must_change_password = false`, registra `updated_at`/`updated_by`, **rota `JSESSIONID` (`changeSessionId()`) y `XSRF-TOKEN`**, **conserva el instante inicial de login (`JAFETH_SESSION_CREATED_AT`)** para respetar estrictamente el límite absoluto de `8h`, e invalida sesiones previas asociadas al usuario cuando aplique.
+- **Comportamiento (`DEC-IMPL-14`):** Valida contraseña actual (`401` si no coincide), actualiza atómicamente `password_hash` con `Argon2id` (ejecutando el hashing fuera de transacción JDBC y exigiendo `AND activo = TRUE`), establece `must_change_password = false`, registra `updated_at`/`updated_by`, **rota `JSESSIONID` (`changeSessionId()`) y `XSRF-TOKEN`**, **conserva el instante inicial de login (`JAFETH_SESSION_CREATED_AT`)** para respetar estrictamente el límite absoluto de `8h`, e invalida todas las demás sesiones activas asociadas al usuario.
 - **Response:** **`204 No Content`**.
 - **Errores:** `400` (política de longitud `12..128`, solo espacios o igualdad con contraseña actual), `401` (sin sesión o contraseña actual incorrecta), `403` (fallo CSRF).
 
