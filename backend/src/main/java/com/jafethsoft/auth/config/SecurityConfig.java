@@ -131,7 +131,7 @@ public class SecurityConfig {
         AbsoluteSessionExpirationFilter absoluteSessionExpirationFilter = new AbsoluteSessionExpirationFilter(
                 activeUserSessionRegistry, httpSessionManager, problemDetailResponseWriter, authProperties, clock);
         MustChangePasswordGuardFilter mustChangePasswordGuardFilter = new MustChangePasswordGuardFilter(
-                userAccountPort, httpSessionManager, problemDetailResponseWriter);
+                userAccountPort, httpSessionManager, activeUserSessionRegistry, problemDetailResponseWriter);
 
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))

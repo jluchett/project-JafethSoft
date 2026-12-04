@@ -1,7 +1,9 @@
 package com.jafethsoft.auth.config;
 
+import java.time.Duration;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 /**
  * Propiedades tipadas de autenticacion, bootstrap seguro, cookies, CORS, sesion,
@@ -61,7 +63,19 @@ public record AuthProperties(
     }
 
     public record Session(
-            int maxAbsoluteHours) {
+            int maxAbsoluteHours,
+            Duration idleTimeout) {
+
+        public static final Duration DEFAULT_IDLE_TIMEOUT = Duration.ofMinutes(30);
+
+        @ConstructorBinding
+        public Session {
+            idleTimeout = idleTimeout != null ? idleTimeout : DEFAULT_IDLE_TIMEOUT;
+        }
+
+        public Session(int maxAbsoluteHours) {
+            this(maxAbsoluteHours, DEFAULT_IDLE_TIMEOUT);
+        }
     }
 
     public record BruteForce(

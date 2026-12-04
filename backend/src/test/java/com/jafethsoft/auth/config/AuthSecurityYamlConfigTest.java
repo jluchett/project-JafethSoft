@@ -47,6 +47,8 @@ class AuthSecurityYamlConfigTest {
                 .doesNotContain("localhost:5173");
         assertThat(props.getProperty("app.auth.session.max-absolute-hours"))
                 .isEqualTo("${SESSION_MAX_ABSOLUTE_HOURS:8}");
+        assertThat(props.getProperty("app.auth.session.idle-timeout"))
+                .isEqualTo("${SESSION_TIMEOUT:30m}");
         assertThat(props.getProperty("app.auth.brute-force.max-failed-attempts"))
                 .isEqualTo("${AUTH_MAX_FAILED_ATTEMPTS:5}");
         assertThat(props.getProperty("app.auth.brute-force.lockout-minutes"))

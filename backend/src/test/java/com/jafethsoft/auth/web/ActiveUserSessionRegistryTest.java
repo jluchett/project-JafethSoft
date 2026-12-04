@@ -64,4 +64,28 @@ class ActiveUserSessionRegistryTest {
         assertThat(registry.getActiveSessionCount(10L)).isEqualTo(1);
         verify(currentSession, never()).invalidate();
     }
+
+    @Test
+    void shouldRevokeAllSessionsAndKeepActiveSessionCountConsistent() {
+        ActiveUserSessionRegistry registry = new ActiveUserSessionRegistry();
+        MockHttpSession session1 = new MockHttpSession(null, "sess-u9-1");
+        MockHttpSession session2 = new MockHttpSession(null, "sess-u9-2");
+        MockHttpSession otherUserSession = new MockHttpSession(null, "sess-u10-1");
+
+        registry.registerSession(9L, session1);
+        registry.registerSession(9L, session2);
+        registry.registerSession(10L, otherUserSession);
+
+        assertThat(registry.activeSessionCount(9L)).isEqualTo(2);
+        assertThat(registry.activeSessionCount(10L)).isEqualTo(1);
+        assertThat(registry.activeSessionCount(null)).isZero();
+
+        int revoked = registry.revokeAllSessions(9L);
+        assertThat(revoked).isEqualTo(2);
+        assertThat(session1.isInvalid()).isTrue();
+        assertThat(session2.isInvalid()).isTrue();
+        assertThat(registry.activeSessionCount(9L)).isZero();
+        assertThat(registry.activeSessionCount(10L)).isEqualTo(1);
+        assertThat(otherUserSession.isInvalid()).isFalse();
+    }
 }

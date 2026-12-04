@@ -72,6 +72,30 @@ public class ActiveUserSessionRegistry {
     }
 
     public int revokeOtherSessions(Long userId, String currentSessionId) {
+        return revokeSessionsInternal(userId, currentSessionId);
+    }
+
+    public int revokeAllSessions(Long userId) {
+        return revokeSessionsInternal(userId, null);
+    }
+
+    public boolean isRevoked(String sessionId) {
+        return sessionId != null && revokedSessionIds.contains(sessionId);
+    }
+
+    public int activeSessionCount(Long userId) {
+        if (userId == null) {
+            return 0;
+        }
+        ConcurrentHashMap<String, HttpSession> userSessions = sessionsByUserId.get(userId);
+        return userSessions != null ? userSessions.size() : 0;
+    }
+
+    public int getActiveSessionCount(Long userId) {
+        return activeSessionCount(userId);
+    }
+
+    private int revokeSessionsInternal(Long userId, String excludedSessionId) {
         Objects.requireNonNull(userId, "userId no puede ser nulo");
         ConcurrentHashMap<String, HttpSession> userSessions = sessionsByUserId.get(userId);
         if (userSessions == null || userSessions.isEmpty()) {
@@ -81,7 +105,7 @@ public class ActiveUserSessionRegistry {
         int revokedCount = 0;
         for (Map.Entry<String, HttpSession> entry : userSessions.entrySet()) {
             String sessionId = entry.getKey();
-            if (sessionId.equals(currentSessionId)) {
+            if (excludedSessionId != null && sessionId.equals(excludedSessionId)) {
                 continue;
             }
             HttpSession otherSession = entry.getValue();
@@ -96,16 +120,10 @@ public class ActiveUserSessionRegistry {
             }
             revokedCount++;
         }
+        if (userSessions.isEmpty()) {
+            sessionsByUserId.remove(userId, userSessions);
+        }
         return revokedCount;
-    }
-
-    public boolean isRevoked(String sessionId) {
-        return sessionId != null && revokedSessionIds.contains(sessionId);
-    }
-
-    public int getActiveSessionCount(Long userId) {
-        ConcurrentHashMap<String, HttpSession> userSessions = sessionsByUserId.get(userId);
-        return userSessions != null ? userSessions.size() : 0;
     }
 
     @EventListener

@@ -32,6 +32,7 @@ import org.springframework.stereotype.Component;
 public class HttpSessionManager {
 
     public static final String SESSION_CREATED_AT_ATTR = "JAFETH_SESSION_CREATED_AT";
+    public static final String SESSION_LAST_ACCESSED_AT_ATTR = "JAFETH_SESSION_LAST_ACCESSED_AT";
     public static final String SESSION_COOKIE_NAME = "JSESSIONID";
 
     private final CsrfTokenRepository csrfTokenRepository;
@@ -79,7 +80,9 @@ public class HttpSessionManager {
 
         sessionFixationStrategy.onAuthentication(authentication, request, response);
         HttpSession activeSession = request.getSession(true);
-        activeSession.setAttribute(SESSION_CREATED_AT_ATTR, clock.instant());
+        Instant now = clock.instant();
+        activeSession.setAttribute(SESSION_CREATED_AT_ATTR, now);
+        activeSession.setAttribute(SESSION_LAST_ACCESSED_AT_ATTR, now);
 
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
@@ -98,10 +101,11 @@ public class HttpSessionManager {
 
         HttpSession existingSession = request.getSession(false);
         String oldSessionId = existingSession != null ? existingSession.getId() : null;
+        Instant now = clock.instant();
         Instant originalCreatedAt = (existingSession != null
                 && existingSession.getAttribute(SESSION_CREATED_AT_ATTR) instanceof Instant preserved)
                 ? preserved
-                : clock.instant();
+                : now;
 
         Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
                 refreshedPrincipal, null, refreshedPrincipal.getAuthorities());
@@ -115,6 +119,7 @@ public class HttpSessionManager {
         }
         HttpSession activeSession = request.getSession(true);
         activeSession.setAttribute(SESSION_CREATED_AT_ATTR, originalCreatedAt);
+        activeSession.setAttribute(SESSION_LAST_ACCESSED_AT_ATTR, now);
 
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);

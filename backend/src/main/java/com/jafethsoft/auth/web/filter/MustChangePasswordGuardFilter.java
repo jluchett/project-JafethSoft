@@ -3,6 +3,7 @@ package com.jafethsoft.auth.web.filter;
 import com.jafethsoft.auth.application.JafethUserPrincipal;
 import com.jafethsoft.auth.domain.UserAccountPort;
 import com.jafethsoft.auth.domain.UserAccountStatus;
+import com.jafethsoft.auth.web.ActiveUserSessionRegistry;
 import com.jafethsoft.auth.web.HttpSessionManager;
 import com.jafethsoft.auth.web.ProblemDetailResponseWriter;
 import jakarta.servlet.FilterChain;
@@ -46,15 +47,19 @@ public class MustChangePasswordGuardFilter extends OncePerRequestFilter {
 
     private final UserAccountPort userAccountPort;
     private final HttpSessionManager httpSessionManager;
+    private final ActiveUserSessionRegistry activeUserSessionRegistry;
     private final ProblemDetailResponseWriter problemDetailResponseWriter;
 
     public MustChangePasswordGuardFilter(
             UserAccountPort userAccountPort,
             HttpSessionManager httpSessionManager,
+            ActiveUserSessionRegistry activeUserSessionRegistry,
             ProblemDetailResponseWriter problemDetailResponseWriter) {
         this.userAccountPort = Objects.requireNonNull(userAccountPort, "userAccountPort no puede ser nulo");
         this.httpSessionManager = Objects.requireNonNull(
                 httpSessionManager, "httpSessionManager no puede ser nulo");
+        this.activeUserSessionRegistry = Objects.requireNonNull(
+                activeUserSessionRegistry, "activeUserSessionRegistry no puede ser nulo");
         this.problemDetailResponseWriter = Objects.requireNonNull(
                 problemDetailResponseWriter, "problemDetailResponseWriter no puede ser nulo");
     }
@@ -74,6 +79,7 @@ public class MustChangePasswordGuardFilter extends OncePerRequestFilter {
             Optional<UserAccountStatus> statusOpt = userAccountPort.findAccountStatusById(principal.getId());
             if (statusOpt.isEmpty() || !statusOpt.get().activo()) {
                 httpSessionManager.invalidateSessionAndExpireCookie(request, response);
+                activeUserSessionRegistry.revokeAllSessions(principal.getId());
                 problemDetailResponseWriter.write(
                         request,
                         response,

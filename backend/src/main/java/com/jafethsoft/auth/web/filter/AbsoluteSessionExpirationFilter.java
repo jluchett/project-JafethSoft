@@ -21,8 +21,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Filtro de expiracion absoluta de sesion ({@code 8h} por defecto desde {@code JAFETH_SESSION_CREATED_AT})
- * y verificacion de revocacion explicita en {@link ActiveUserSessionRegistry} (ADR-010, DEC-IMPL-14).
+ * Filtro de expiracion de sesion basado en {@link Clock} (ADR-010, DEC-IMPL-14):
+ * <ol>
+ *   <li>Verifica revocacion explicita en {@link ActiveUserSessionRegistry}.</li>
+ *   <li>Verifica expiracion absoluta ({@code 8h} por defecto desde {@code JAFETH_SESSION_CREATED_AT}).</li>
+ *   <li>Verifica expiracion por inactividad ({@code 30m} por defecto desde {@code JAFETH_SESSION_LAST_ACCESSED_AT}).</li>
+ *   <li>Refresca {@code JAFETH_SESSION_LAST_ACCESSED_AT} cuando la sesion continua vigente.</li>
+ * </ol>
  */
 public class AbsoluteSessionExpirationFilter extends OncePerRequestFilter {
 
@@ -30,6 +35,7 @@ public class AbsoluteSessionExpirationFilter extends OncePerRequestFilter {
     private final HttpSessionManager httpSessionManager;
     private final ProblemDetailResponseWriter problemDetailResponseWriter;
     private final Duration maxAbsoluteDuration;
+    private final Duration idleTimeout;
     private final Clock clock;
 
     public AbsoluteSessionExpirationFilter(
@@ -49,7 +55,12 @@ public class AbsoluteSessionExpirationFilter extends OncePerRequestFilter {
         if (hours < 1) {
             throw new IllegalArgumentException("app.auth.session.max-absolute-hours debe ser >= 1");
         }
+        Duration configuredIdleTimeout = authProperties.session().idleTimeout();
+        if (configuredIdleTimeout == null || configuredIdleTimeout.isZero() || configuredIdleTimeout.isNegative()) {
+            throw new IllegalArgumentException("app.auth.session.idle-timeout debe ser mayor que cero");
+        }
         this.maxAbsoluteDuration = Duration.ofHours(hours);
+        this.idleTimeout = configuredIdleTimeout;
         this.clock = Objects.requireNonNull(clock, "clock no puede ser nulo");
     }
 
@@ -77,10 +88,12 @@ public class AbsoluteSessionExpirationFilter extends OncePerRequestFilter {
                     return;
                 }
 
+                Instant now = clock.instant();
+
                 Object createdAtObj = session.getAttribute(HttpSessionManager.SESSION_CREATED_AT_ATTR);
                 if (createdAtObj instanceof Instant createdAt) {
                     Instant absoluteDeadline = createdAt.plus(maxAbsoluteDuration);
-                    if (clock.instant().isAfter(absoluteDeadline)) {
+                    if (now.isAfter(absoluteDeadline)) {
                         httpSessionManager.invalidateSessionAndExpireCookie(request, response);
                         problemDetailResponseWriter.write(
                                 request,
@@ -92,6 +105,24 @@ public class AbsoluteSessionExpirationFilter extends OncePerRequestFilter {
                         return;
                     }
                 }
+
+                Object lastAccessedObj = session.getAttribute(HttpSessionManager.SESSION_LAST_ACCESSED_AT_ATTR);
+                if (lastAccessedObj instanceof Instant lastAccessedAt) {
+                    Instant idleDeadline = lastAccessedAt.plus(idleTimeout);
+                    if (now.isAfter(idleDeadline)) {
+                        httpSessionManager.invalidateSessionAndExpireCookie(request, response);
+                        problemDetailResponseWriter.write(
+                                request,
+                                response,
+                                HttpStatus.UNAUTHORIZED,
+                                "authentication-failed",
+                                "Sesión expirada",
+                                "La sesión expiró por inactividad. Inicie sesión nuevamente.");
+                        return;
+                    }
+                }
+
+                session.setAttribute(HttpSessionManager.SESSION_LAST_ACCESSED_AT_ATTR, now);
             }
         }
 
