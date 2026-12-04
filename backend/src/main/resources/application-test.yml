@@ -11,3 +11,16 @@ springdoc:
     enabled: true
   swagger-ui:
     enabled: false
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
+
+app:
+  auth:
+    bootstrap:
+      enabled: false
+    cookie:
+      secure: false

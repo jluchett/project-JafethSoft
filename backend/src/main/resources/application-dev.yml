@@ -12,6 +12,11 @@ springdoc:
   swagger-ui:
     enabled: ${OPENAPI_ENABLED:true}
 
+app:
+  auth:
+    bootstrap:
+      enabled: true
+
 logging:
   level:
     com.jafethsoft: ${LOG_LEVEL_APP:DEBUG}

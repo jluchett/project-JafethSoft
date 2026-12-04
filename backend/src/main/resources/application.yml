@@ -18,6 +18,37 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  forward-headers-strategy: none
+  servlet:
+    session:
+      timeout: ${SESSION_TIMEOUT:30m}
+      cookie:
+        http-only: true
+        path: /
+        same-site: ${COOKIE_SAME_SITE:Lax}
+        secure: ${COOKIE_SECURE:false}
+
+app:
+  auth:
+    bootstrap:
+      enabled: true
+      admin-code: ${APP_BOOTSTRAP_ADMIN_CODE:}
+      admin-name: ${APP_BOOTSTRAP_ADMIN_NAME:}
+      admin-password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}
+    cookie:
+      secure: ${COOKIE_SECURE:false}
+      same-site: ${COOKIE_SAME_SITE:Lax}
+    cors:
+      allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173}
+    session:
+      max-absolute-hours: ${SESSION_MAX_ABSOLUTE_HOURS:8}
+    brute-force:
+      max-failed-attempts: ${AUTH_MAX_FAILED_ATTEMPTS:5}
+      lockout-minutes: ${AUTH_LOCKOUT_MINUTES:15}
+    rate-limit:
+      ip-max-attempts: ${AUTH_RATE_LIMIT_IP_MAX_ATTEMPTS:20}
+      ip-window-minutes: ${AUTH_RATE_LIMIT_IP_WINDOW_MINUTES:15}
+      max-tracked-ips: 10000
 
 management:
   endpoints:

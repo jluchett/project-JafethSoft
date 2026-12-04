@@ -6,6 +6,19 @@ spring:
   flyway:
     clean-disabled: true
 
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true
+
+app:
+  auth:
+    bootstrap:
+      enabled: true
+    cookie:
+      secure: true
+
 management:
   endpoint:
     health:

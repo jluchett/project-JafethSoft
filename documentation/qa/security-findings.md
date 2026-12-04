@@ -1,9 +1,9 @@
 # Registro Independiente de Hallazgos de Seguridad y QA — JafethSoft Web
 
 **Responsable independiente:** Especialista de QA y Seguridad (`qa-security`)  
-**Última actualización:** 2026-12-03  
-**Etapa actual:** Ola 1 (Piloto) — **Cierre Consolidado de Etapa `E2` / Subtarea `E2.4` — Dictamen Final de Gate `E2` → `E3`** (`feat/wave1-e2-backend-shared`: commits `bbf8e60` `E2.1`, `3efcd7d` `E2.2`, `0acbd30` `E2.3`; `main` intacta en `8b0ea52`) *(secciones históricas de `E1`, `E2.1`, `E2.2` y `E2.3` preservadas intactas en §1–§8)*  
-**Ramas auditadas:** `feat/wave1-e1-db-env` (`E1`), `feat/wave1-e2-backend-shared` (`E2.1`, `E2.2`, `E2.3`, `E2.4`)  
+**Última actualización:** 2026-12-04  
+**Etapa actual:** Ola 1 (Piloto) — **Etapa `E3` / Subtarea `E3.1` — Dictamen Independiente `GO — SUBTAREA E3.1 APROBADA`** (`feat/wave1-e3-backend-auth`; `main` intacta en `785118f`) *(secciones históricas de `E1` y `E2.1`–`E2.4` preservadas intactas en §1–§9)*  
+**Ramas auditadas:** `feat/wave1-e1-db-env` (`E1`), `feat/wave1-e2-backend-shared` (`E2.1`, `E2.2`, `E2.3`, `E2.4`), `feat/wave1-e3-backend-auth` (`E3.1`)  
 **Referencias vinculantes:**
 - [test-plan.md](test-plan.md) (`TC-DB-01` a `TC-DB-06`, §5 Criterios de Bloqueo)
 - [postgresql-target-model.md](../architecture/postgresql-target-model.md)
@@ -49,7 +49,7 @@
 - **Categoría OWASP / ASVS:** Gestión de Secretos / Configuración Segura (ASVS §14.1, §2.1)
 - **Artefactos afectados:** `.env.example`, `docker-compose.yml` y futuro `AdminBootstrapRunner` (`E3`).
 - **Remediación aplicada en `E1.3`:** Se vaciaron las 3 variables de secreto en `.env.example` (`DB_PASSWORD=`, `TEST_DB_PASSWORD=`, `APP_BOOTSTRAP_ADMIN_PASSWORD=`), activando *fail-fast* real si no se configuran localmente. En `E3` (`AdminBootstrapRunner`) se reforzará además el rechazo de valores vacíos o que contengan `CHANGE_ME`.
-- **Estado:** **Remediado en plantilla (`E1.3`)** *(seguimiento en `E3` para `AdminBootstrapRunner`)*.
+- **Estado:** **Cerrado definitivamente en `E3.1`** *(plantilla endurecida en `E1.3` + validación fail-fast verificada en `AdminBootstrapService`, ver §10.2)*.
 
 ### `SEC-E1-02` — Creación de roles PostgreSQL con `PASSWORD '...'` en sesión interactiva `psql`
 - **Severidad:** **Baja**
@@ -365,3 +365,114 @@
      - Asegurar que `GlobalExceptionHandler` no intercepte `AccessDeniedException` ni `AuthenticationException` en `@ExceptionHandler(Exception.class)` (delegar a `AccessDeniedHandler` / `AuthenticationEntryPoint` devolviendo `403`/`401` en RFC 9457).
      - Aplicar en `AdminBootstrapRunner` la validación *fail-fast* completa (`SEC-E1-01`: rechazar valores vacíos, `< 12` caracteres o placeholders `CHANGE_ME`, sin imprimir secretos en logs) e implementar `must_change_password = true` con guardia `403` (`PASSWORD_CHANGE_REQUIRED`) y `POST /api/v1/auth/change-password`.
      - Garantizar anti-enumeración estricta (`401` uniforme + `DUMMY_PASSWORD_HASH`), bloqueo temporal (`5` fallos / `15 min` en PostgreSQL) y *rate limiting* por IP (`20 req / 15 min` → `429` + `Retry-After`) verificados en `TC-AUTH-01..05`.
+
+---
+
+## 10. Auditoría Independiente — Subtarea `E3.1` (Dependencias Security/Argon2id, Persistencia `V1`, Bootstrap Seguro y Línea Base *Fail-Closed*)
+
+**Fecha de auditoría independiente:** `2026-12-04`  
+**Rama auditada:** `feat/wave1-e3-backend-auth` *(cierre técnico `E3.1`)*  
+**Alcance:** Documentación contractual pre-`E3` (`wave1-openapi-contract.md`, `decisions-log.md` `DEC-IMPL-14`, `implementation-plan.md` `E3`, `testing-strategy.md` `TS-AUTH-03`), `backend/pom.xml`, los 4 perfiles `application*.yml`, módulo `com.jafethsoft.auth` (`domain`, `infrastructure.persistence`, `config`, `application`), adaptación de `GlobalExceptionHandlerTest`, nuevas suites unitarias e integración (`*IT.java` en PostgreSQL `16.3` `jafethsoft_test`), y auditoría de dependencias/licencias (`TC-SEC-08`).
+
+### 10.1 Resumen Ejecutivo y Tabla de Alcance Auditado (`E3.1`)
+
+| Dimensión / Artefacto Auditado | Criterio Verificado (`ADR-001`, `ADR-003`, `ADR-010`, `DEC-IMPL-14`, `SEC-E1-01`, `test-plan.md`) | Resultado Independiente | Evidencia Verificada |
+|---|---|---|---|
+| **Documentación Contractual Pre-`E3`** — [wave1-openapi-contract.md](../implementation/wave1-openapi-contract.md), [decisions-log.md](../implementation/decisions-log.md) (`DEC-IMPL-14`), [implementation-plan.md](../implementation/implementation-plan.md) (`E3`), [testing-strategy.md](../implementation/testing-strategy.md) (`TS-AUTH-03`) | Coherencia de `GET /api/v1/auth/csrf` (`204`), `POST /api/v1/auth/change-password` (`204`, `12..128` chars, rotación `JSESSIONID`/`XSRF-TOKEN` conservando `8h`), errata `423` → `429` corregida, tipo RFC 9457 `password-change-required`, rate limit acotado en memoria sobre `remoteAddr` y OpenAPI deshabilitado en `prod` | **APROBADO** | Inspección línea por línea de los 4 documentos contractuales |
+| **Bootstrap Seguro y Cierre `SEC-E1-01` / `TC-AUTH-01`** — [AdminBootstrapService.java](../../backend/src/main/java/com/jafethsoft/auth/application/AdminBootstrapService.java), [AdminBootstrapRunner.java](../../backend/src/main/java/com/jafethsoft/auth/application/AdminBootstrapRunner.java), [AuthProperties.java](../../backend/src/main/java/com/jafethsoft/auth/config/AuthProperties.java) | `@Transactional` con `pg_advisory_xact_lock(7461666574680001L)` → `COUNT(*) > 0` → validación *fail-fast* (`null`/vacío/espacios, `< 12`, `> 128`, `change_me`/`changeme`/`change-me` case-insensitive) → `ON CONFLICT (codigo) DO NOTHING`; idempotencia sin env vars si `COUNT(*) > 0`; 0 fugas de secreto/hash en logs, excepciones y `toString()` (`adminPassword=****`, `passwordHash=****`); `AdminBootstrapRunner` deshabilitado en `test` y activo por defecto en `dev`/`prod` | **APROBADO (`SEC-E1-01` CERRADO)** *(1 mejora Baja `SEC-E3-04`)* | Inspección línea por línea + `AdminBootstrapServiceTest` (`23/23` con `ListAppender`) + `AdminBootstrapRunnerIT` (`2/2` en PostgreSQL `16.3`) |
+| **Hashing Criptográfico (`ADR-010`)** — [PasswordEncoderConfig.java](../../backend/src/main/java/com/jafethsoft/auth/config/PasswordEncoderConfig.java) | `DelegatingPasswordEncoder` con `{argon2}` primario (`Argon2id`: `salt=16`, `hash=32`, `p=1`, `m=19456 KiB`, `t=2` vía BouncyCastle `1.87`) + `{bcrypt}` coste `12` para verificación/`upgradeEncoding`; **0 `{noop}`**; rechazo estricto de hashes sin prefijo; compatibilidad verificada con `ck_usuarios_password_hash_min_len >= 60` y `VARCHAR(255)` | **APROBADO** | Inspección línea por línea + `PasswordEncoderConfigTest` (`5/5`) + persistencia real en `UsuarioPersistenceIT` y `AdminBootstrapRunnerIT` |
+| **Línea Base `SecurityConfig` (`E3.1`)** — [SecurityConfig.java](../../backend/src/main/java/com/jafethsoft/auth/config/SecurityConfig.java) | Estrictamente *fail-closed* (`anyRequest().authenticated()`); `formLogin` y `httpBasic` deshabilitados; protección CSRF activa por defecto (0 `.csrf().disable()`); `failClosedBaselineUserDetailsService` evita contraseña autogenerada en logs; `GET /actuator/health` público; OpenAPI/Swagger denegados en `prod`; sin adelantar endpoints/filtros de `E3.2` | **APROBADO** *(1 mejora Baja `SEC-E3-03`)* | Inspección línea por línea + `AdminBootstrapRunnerIT.shouldEnforceFailClosedSecurityBaselineWithoutFormLoginOrBasicAuth` (`200` health, `200` api-docs en `test`, `401/403` sin `WWW-Authenticate` ni `Location` en ruta protegida) |
+| **Endurecimiento YAML y Secretos** — [application.yml](../../backend/src/main/resources/application.yml), [application-dev.yml](../../backend/src/main/resources/application-dev.yml), [application-prod.yml](../../backend/src/main/resources/application-prod.yml), [application-test.yml](../../backend/src/main/resources/application-test.yml) | `clean-disabled: true` literal en base/dev/prod; `forward-headers-strategy: none` y `http-only: true` literales en base; `secure: true` (×2), `bootstrap.enabled: true`, `show-details: never` y `springdoc.*.enabled: false` literales en `prod`; `0` secretos, hashes ni `change_me*` en los 4 perfiles | **APROBADO CON HALLAZGO MEDIO TRAZADO PARA `E3.2`** (`SEC-E3-01`: `prod` hereda `app.auth.cors.allowed-origins=http://localhost:5173`) | Inspección línea por línea de los 4 YAMLs + `AuthSecurityYamlConfigTest` (`7/7`) + `FlywaySecurityConfigTest` (`22/22`) |
+| **Seguridad SQL y Mapeo `V1`** — [PerfilEntity.java](../../backend/src/main/java/com/jafethsoft/auth/infrastructure/persistence/PerfilEntity.java), [UsuarioEntity.java](../../backend/src/main/java/com/jafethsoft/auth/infrastructure/persistence/UsuarioEntity.java), [JpaPerfilRepository.java](../../backend/src/main/java/com/jafethsoft/auth/infrastructure/persistence/JpaPerfilRepository.java), [JpaUsuarioRepository.java](../../backend/src/main/java/com/jafethsoft/auth/infrastructure/persistence/JpaUsuarioRepository.java), [JpaUserAccountAdapter.java](../../backend/src/main/java/com/jafethsoft/auth/infrastructure/persistence/JpaUserAccountAdapter.java) | Correspondencia 1:1 con `V1__init_security_and_company.sql` (`short` para `SMALLINT`, `Instant` para `TIMESTAMPTZ`, `ddl-auto: validate`); **100 % SQL/JPQL parametrizado** (0 concatenación); `JOIN FETCH u.perfil` en relaciones `LAZY` con `open-in-view: false`; proyección liviana `UserAccountStatus`; `UPDATE` atómicos en `recordFailedLoginAttempt` (anti-*lost update* y anti-overflow `SMALLINT`) y `recordSuccessfulLogin` (`activo = TRUE` + lock expirado, anti-TOCTOU) | **APROBADO** *(1 mejora Baja `SEC-E3-04`)* | Comparación columna a columna contra `V1` + `UsuarioPersistenceIT` (`4/4` en PG `16.3`) + `ApplicationContextAndFlywayIT` (`2/2`) |
+| **Fronteras ArchUnit, Pureza de Dominio y `GlobalExceptionHandlerTest`** — `com.jafethsoft.auth.domain.*` (8 clases), [ModularArchitectureTest.java](../../backend/src/test/java/com/jafethsoft/architecture/ModularArchitectureTest.java), [GlobalExceptionHandler.java](../../backend/src/main/java/com/jafethsoft/shared/web/GlobalExceptionHandler.java), [GlobalExceptionHandlerTest.java](../../backend/src/test/java/com/jafethsoft/shared/web/GlobalExceptionHandlerTest.java) | `auth.domain` 100 % puro (8/8 clases con **0 imports** de Spring/JPA/Jackson); `shared/src/main` intacto (0 cambios); `GlobalExceptionHandlerTest` excluye selectivamente las 5 auto-configuraciones de Spring Security y **mantiene `CorrelationIdFilter` activo sin `addFilters = false`**; `ModularArchitectureTest` sin violaciones | **APROBADO** *(1 hallazgo Bajo `QA-E3-02` en slug `InvalidCredentialsException`)* | Revisión de imports de las 8 clases de `auth.domain` + `ModularArchitectureTest` (`5/5`) + `GlobalExceptionHandlerTest` (`12/12`) |
+| **Licencias (`TC-SEC-08`), Evidencia `mvn clean verify` y Alcance** — [pom.xml](../../backend/pom.xml), `backend/target/dependency-tree.txt`, `backend/target/license-audit/THIRD-PARTY.txt`, `backend/target/{surefire,failsafe}-reports/` | **0 AGPL**, **0 iText/lowagie**; `org.bouncycastle:bcprov-jdk18on:1.87` (`Bouncy Castle Licence`, equivalente MIT); Spring Security `7.1.3` (`Apache License, Version 2.0`); `openpdf:3.0.5.jaspersoft.1` (`MPL-2.0 OR LGPL-2.1+`); `181/181` pruebas en verde; `database/migrations/`, `treasury`, `reporting`, `frontend`, `reports` y `legacy-vbnet/jafeth.mdb` intactos | **APROBADO** | Auditoría completa de `187` artefactos en `THIRD-PARTY.txt` y `dependency-tree.txt` + verificación directa en disco de los `10` reportes Surefire (`166/166`) y `5` Failsafe + `failsafe-summary.xml` (`15/15`) + SHA-256 `jafeth.mdb` (`3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`) |
+
+### 10.2 Evidencia de Cierre Definitivo de `SEC-E1-01` (y Cobertura de `TC-AUTH-01`)
+
+- **Estado actualizado de `SEC-E1-01`:** **CERRADO DEFINITIVAMENTE EN `E3.1`** *(remediación en plantilla `.env.example` cerrada en `E1.3` + refuerzo programático fail-fast verificado en `E3.1`)*.
+- **Evidencia verificada en código y pruebas:**
+  1. **Serialización concurrente e idempotencia sin env vars:** [AdminBootstrapService.java](../../backend/src/main/java/com/jafethsoft/auth/application/AdminBootstrapService.java#L55-L62) ejecuta `@Transactional` adquiriendo `pg_advisory_xact_lock(7461666574680001L)` ([JpaUserAccountAdapter.java](../../backend/src/main/java/com/jafethsoft/auth/infrastructure/persistence/JpaUserAccountAdapter.java#L24-L27)) y retornando `false` inmediatamente cuando `countUsers() > 0` sin leer ni validar `APP_BOOTSTRAP_ADMIN_*` (verificado por `AdminBootstrapServiceTest.shouldSkipBootstrapWithoutRequiringEnvVarsWhenUsersAlreadyExist` y `AdminBootstrapRunnerIT.shouldBootstrapInitialAdminOnStartupIdempotentlyWithArgon2Hash`).
+  2. **Rechazo *fail-fast* de credenciales débiles y placeholders:** [AdminBootstrapService.java](../../backend/src/main/java/com/jafethsoft/auth/application/AdminBootstrapService.java#L126-L144) rechaza con `IllegalStateException` valores `null`, vacíos, compuestos solo por espacios (`isBlank()`), longitud `< 12` o `> 128`, y cualquier cadena que contenga `change_me`, `changeme` o `change-me` (normalizado con `Locale.ROOT`), complementado con `ON CONFLICT (codigo) DO NOTHING` ([JpaUserAccountAdapter.java](../../backend/src/main/java/com/jafethsoft/auth/infrastructure/persistence/JpaUserAccountAdapter.java#L61)).
+  3. **Cero fugas de secretos:** Ni las excepciones ni los logs de `AdminBootstrapService` imprimen `adminPassword` ni `passwordHash`; [AuthProperties.java](../../backend/src/main/java/com/jafethsoft/auth/config/AuthProperties.java#L37-L43) enmascara `adminPassword=****` y [AuthUserAccount.java](../../backend/src/main/java/com/jafethsoft/auth/domain/AuthUserAccount.java#L44-L57) enmascara `passwordHash=****` (verificado con `ListAppender<ILoggingEvent>` en `AdminBootstrapServiceTest` y `PasswordEncoderConfigTest`).
+  4. **Nota de trazabilidad para `E3.3` (`TC-AUTH-01`):** En `E3.3`, complementar las pruebas de integración reales (`AdminBootstrapRunnerIT`) con ejecución concurrente multi-hilo de `bootstrapIfEmpty()` sobre PostgreSQL `16.3` y prueba de fallo de arranque *fail-fast* con clave inválida, cerrando el 100 % de `TC-AUTH-01` a nivel integración.
+
+### 10.3 Auditoría de Licencias y Árbol de Dependencias (`TC-SEC-08` — Incremento `E3.1`)
+
+- **Total de dependencias auditadas:** `187` artefactos de terceros en `backend/target/license-audit/THIRD-PARTY.txt` y `backend/target/dependency-tree.txt` (`+10` artefactos exactos respecto a `E2.1`: `spring-boot-starter-security`, `spring-boot-security`, `spring-security-{config,core,crypto,web}` `7.1.3`, `spring-boot-starter-security-test`, `spring-boot-security-test`, `spring-security-test:7.1.3` y `org.bouncycastle:bcprov-jdk18on:1.87`).
+- **Resultado anti-AGPL / anti-iText:** **0 dependencias AGPL**, **0 dependencias `itext` / `lowagie`**.
+  - `org.bouncycastle:bcprov-jdk18on:1.87`: `Bouncy Castle Licence` (licencia permisiva equivalente a MIT, compatible comercialmente).
+  - `org.springframework.security:spring-security-*:7.1.3` y `org.springframework.boot:spring-boot-*security*:4.1.3`: `Apache License, Version 2.0`.
+  - `com.github.librepdf:openpdf:3.0.5.jaspersoft.1`: ya auditada en `E2.1` con licencia dual SPDX `MPL-2.0 OR LGPL-2.1+`.
+
+### 10.4 Bitácora de Hallazgos de Seguridad y Calidad (`E3.1`)
+
+- **Hallazgos Críticos (Bloqueantes absolutos):** **0**
+- **Hallazgos Altos (Bloqueantes):** **0**
+- **Hallazgos Medios:** **1** (`SEC-E3-01` — sin impacto explotable en `E3.1`; remediación obligatoria al inicio de `E3.2` antes de habilitar CORS)
+- **Hallazgos Bajos (Defensa en profundidad / Alineación contractual — no bloqueantes):** **3** (`QA-E3-02`, `SEC-E3-03`, `SEC-E3-04`)
+
+#### `SEC-E3-01` — `application-prod.yml` no sobrescribe `app.auth.cors.allowed-origins` y hereda `http://localhost:5173` de `application.yml`
+- **Severidad:** **Media** *(sin impacto explotable en `E3.1` dado que CORS no está cableado aún en `SecurityConfig`; remediación obligatoria en `E3.2` antes de activar `CorsConfigurationSource`)*
+- **Categoría OWASP / ASVS:** Configuración Segura / CORS Restrictivo (ASVS §14.5, `ADR-010`, `test-plan.md` §1.1)
+- **Artefactos afectados:**
+  - [application.yml](../../backend/src/main/resources/application.yml#L41-L42) (`allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173}`)
+  - [application-prod.yml](../../backend/src/main/resources/application-prod.yml#L15-L21) *(omite `app.auth.cors.allowed-origins`)*
+- **Descripción reproducible:**
+  1. `application.yml` define como valor por defecto `http://localhost:5173` para `app.auth.cors.allowed-origins`.
+  2. `application-prod.yml` endurece `datasource` (sin defaults `localhost`), `cookie.secure: true`, `bootstrap.enabled: true` y `springdoc.*.enabled: false`, pero no sobrescribe `app.auth.cors.allowed-origins`.
+  3. En consecuencia, cuando `E3.2` active CORS con `allowCredentials(true)`, un despliegue con perfil `prod` sin la variable `APP_CORS_ALLOWED_ORIGINS` heredaría silenciosamente el origen de desarrollo `http://localhost:5173` en lugar de operar *fail-closed* (lista vacía).
+- **Recomendación:** Al iniciar `E3.2` (antes de habilitar CORS), configurar `app.auth.cors.allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:}` (lista vacía por defecto, *fail-closed*) en `application.yml` y `application-prod.yml`, mover el default `http://localhost:5173` exclusivamente a `application-dev.yml`, y añadir la verificación correspondiente en `AuthSecurityYamlConfigTest`.
+- **Estado:** **Abierto — Remediación obligatoria planificada en `E3.2`**.
+
+#### `QA-E3-02` — Divergencia de slug RFC 9457 en `InvalidCredentialsException.ERROR_TYPE` frente al contrato OpenAPI
+- **Severidad:** **Baja** *(constante de dominio aún no expuesta por HTTP en `E3.1` — alinear en `E3.2`)*
+- **Categoría:** Conformidad de Contrato API (`wave1-openapi-contract.md` §2)
+- **Artefactos afectados:**
+  - [InvalidCredentialsException.java](../../backend/src/main/java/com/jafethsoft/auth/domain/exception/InvalidCredentialsException.java#L10) (`public static final String ERROR_TYPE = "invalid-credentials";`)
+  - [wave1-openapi-contract.md](../implementation/wave1-openapi-contract.md#L51) (`401 Unauthorized` → `type`: `authentication-failed`)
+- **Descripción reproducible:**
+  1. El contrato OpenAPI §2 fija el slug `authentication-failed` (`https://jafethsoft.local/problems/authentication-failed`) para errores `401 Unauthorized`, mientras `InvalidCredentialsException.ERROR_TYPE` declara `"invalid-credentials"`.
+  2. Si `E3.2` reutiliza `ex.getErrorType()` al construir el `ProblemDetail` de `401`, el campo `type` divergiría del contrato (a diferencia de `RateLimitExceededException.ERROR_TYPE = "rate-limit-exceeded"`, que sí coincide 1:1 con §2 línea 55).
+- **Recomendación:** En `E3.2`, cambiar `InvalidCredentialsException.ERROR_TYPE` a `"authentication-failed"` para mantener paridad exacta con `wave1-openapi-contract.md` §2.
+- **Estado:** **Abierto — Remediación planificada en `E3.2`**.
+
+#### `SEC-E3-03` — `SecurityConfig` habilita `/swagger-ui/**` condicionado solo a `springdoc.api-docs.enabled` en lugar de `springdoc.swagger-ui.enabled`
+- **Severidad:** **Baja** *(Defensa en profundidad — no afecta `prod`, donde ambas propiedades son literalmente `false`)*
+- **Categoría OWASP / ASVS:** Principio de Mínimo Privilegio / Reducción de Superficie de Ataque (ASVS §14.3, `DEC-IMPL-14`)
+- **Artefactos afectados:**
+  - [SecurityConfig.java](../../backend/src/main/java/com/jafethsoft/auth/config/SecurityConfig.java#L38-L51)
+  - [application-test.yml](../../backend/src/main/resources/application-test.yml#L9-L13)
+- **Descripción reproducible:**
+  1. En `SecurityConfig`, el bloque `if (apiDocsEnabled)` otorga `permitAll()` tanto a `/v3/api-docs/**` como a `/swagger-ui.html` y `/swagger-ui/**`.
+  2. En `application-test.yml`, `springdoc.api-docs.enabled: true` y `springdoc.swagger-ui.enabled: false`; aunque `springdoc` no registra la UI y `prod` fija ambas en `false`, el `SecurityFilterChain` debería reflejar independientemente cada flag.
+- **Recomendación:** En `E3.2`, inyectar `@Value("${springdoc.swagger-ui.enabled:false}") boolean swaggerUiEnabled` y separar el `permitAll()` de `/v3/api-docs` / `/v3/api-docs/**` del de `/swagger-ui.html` / `/swagger-ui/**`.
+- **Estado:** **Abierto — Remediación planificada en `E3.2`**.
+
+#### `SEC-E3-04` — Defensa en profundidad contra TOCTOU de cuenta inactiva en `updatePasswordAndClearMustChange` y validación estricta de caracteres de control en bootstrap
+- **Severidad:** **Baja** *(Defensa en profundidad — no bloqueante)*
+- **Categoría OWASP / ASVS:** Control de Acceso / Validación de Entrada y Concurrencia (ASVS §2.1, §4.1)
+- **Artefactos afectados:**
+  - [JpaUsuarioRepository.java](../../backend/src/main/java/com/jafethsoft/auth/infrastructure/persistence/JpaUsuarioRepository.java#L77-L90)
+  - [AdminBootstrapService.java](../../backend/src/main/java/com/jafethsoft/auth/application/AdminBootstrapService.java#L98-L124)
+  - [JpaUserAccountAdapter.java](../../backend/src/main/java/com/jafethsoft/auth/infrastructure/persistence/JpaUserAccountAdapter.java#L136-L141)
+- **Descripción reproducible:**
+  1. `updatePasswordAndClearMustChange` ejecuta `UPDATE usuarios ... WHERE id = :userId` sin cláusula `AND activo = TRUE` (a diferencia de `recordSuccessfulLogin`, líneas `69–71`). Si un usuario autenticado invocara `POST /api/v1/auth/change-password` en `E3.2` y un administrador lo desactivara durante el cálculo de Argon2id, la actualización completaría sobre una cuenta inactiva.
+  2. `AdminBootstrapService.validateAdminCode`/`validateAdminName` permiten caracteres ISO de control (ej. `\r\n`, probado en `AdminBootstrapServiceTest` L303–332) para almacenamiento en BD, sanitizándolos únicamente al loguear; aunque provienen de variables de entorno confiables y se insertan por SQL parametrizado, conviene rechazar caracteres de control en identificadores de usuario.
+  3. `JpaUserAccountAdapter.recordFailedLoginAttempt` no valida defensivamente `maxAttempts >= 1`.
+- **Recomendación:** En `E3.2`, añadir `AND activo = TRUE` en `updatePasswordAndClearMustChange` (verificando retorno `== 1` en el flujo auto-gestionado de `change-password`), rechazar `Character.isISOControl(ch)` en `validateAdminCode`/`validateAdminName` y validar `maxAttempts >= 1` en `recordFailedLoginAttempt`.
+- **Estado:** **Abierto — Seguimiento en `E3.2`**.
+
+#### Notas Preventivas Trazadas para `E3.2` / `E3.3` (Informativas, sin hallazgo)
+1. **Regla ArchUnit de pureza `..domain..`:** Aunque las 8 clases de `com.jafethsoft.auth.domain` fueron auditadas manualmente con `0` imports de Spring/JPA/Jackson, se recomienda añadir en `ModularArchitectureTest` una regla explícita prohibiendo dependencias de `..domain..` hacia `org.springframework..` y `jakarta.persistence..`.
+2. **Recordatorio `GlobalExceptionHandler` en `E3.2`:** En `E3.1` `shared/web/GlobalExceptionHandler.java` permanece intacto; en `E3.2` deberá relanzar `AuthenticationException` y `AccessDeniedException` (y extraer `ProblemDetailFactory` sin violar ArchUnit `shared` ↛ `auth`) antes de habilitar `@EnableMethodSecurity` y controladores `auth`.
+
+### 10.5 Dictamen Formal — Subtarea `E3.1`
+
+- **Suite verificada (`mvn clean verify`, `2026-12-04`, Oracle JDK `21.0.6`, UTF-8, `America/Bogota`, PostgreSQL `16.3` `jafethsoft_test`, `BUILD SUCCESS` en `31.544 s` — reportes verificados directamente en `backend/target/`):**
+  - **Surefire (`166/166` OK; `0` fallos, `0` errores, `0` omitidos):** `ModularArchitectureTest` (`5`), `AdminBootstrapServiceTest` (`23`), `AuthSecurityYamlConfigTest` (`7`), `PasswordEncoderConfigTest` (`5`), `StackCompatibilitySmokeTest` (`2`), `ConsecutiveServiceTest` (`9`), `MoneyFormatterTest` (`25`), `NumberToWordsServiceTest` (`56`), `FlywaySecurityConfigTest` (`22`), `GlobalExceptionHandlerTest` (`12`).
+  - **Failsafe (`15/15` OK; `0` fallos, `0` errores, `0` omitidos — confirmado en `failsafe-summary.xml`):** `AdminBootstrapRunnerIT` (`2`), `UsuarioPersistenceIT` (`4`), `ApplicationContextAndFlywayIT` (`2`), `BogotaTimeAndPrecisionIT` (`2`), `ConsecutiveServiceIT` (`5`).
+  - **Total verificado:** **`181/181` OK**.
+- **Balance de hallazgos en `E3.1`:** `0` Críticos, `0` Altos, `1` Medio (`SEC-E3-01`, sin impacto explotable en `E3.1`, remediación obligatoria al inicio de `E3.2` antes de cablear CORS), `3` Bajos (`QA-E3-02`, `SEC-E3-03`, `SEC-E3-04`); **`SEC-E1-01` CERRADO DEFINITIVAMENTE**.
+- **Integridad del legado y licencias:** `0` AGPL / `0` iText (`187` deps auditadas); SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`; `0` cambios en `database/`, `frontend/`, `reports/`, `legacy-vbnet/`, `treasury` y `reporting`.
+- **Dictamen Formal de Subtarea `E3.1`:** **`GO — SUBTAREA E3.1 APROBADA`**.
+- **Siguiente paso habilitado (tras aprobación explícita del propietario):** Registrar el commit de `E3.1` en `feat/wave1-e3-backend-auth` e iniciar la Subtarea **`E3.2`** incorporando desde su primer paso la remediación de **`SEC-E3-01`** (`app.auth.cors.allowed-origins` *fail-closed* en `prod`) y los ajustes menores `QA-E3-02`, `SEC-E3-03` y `SEC-E3-04`.
