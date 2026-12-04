@@ -354,7 +354,7 @@ Get-Content .env | ForEach-Object {
 | **Base de datos** | `jafethsoft_dev` (`jafethsoft_dev_user`) | `jafethsoft_test` (`jafethsoft_test_user`) | PostgreSQL dedicado / gestionado |
 | **`spring.flyway.clean-disabled`** | **`true`** | `false` (solo si `current_database()` termina en `_test`) | **`true`** |
 | **`COOKIE_SECURE`** | `false` (solo `http://localhost`) | `false` (MockMvc / `localhost`) | **`true`** (HTTPS obligatorio) |
-| **`OPENAPI_ENABLED`** | `true` | `false` | **`false`** |
+| **`OPENAPI_ENABLED` (`springdoc`)** | `true` (`api-docs` y `swagger-ui` habilitados) | `api-docs: true` / `swagger-ui: false` *(fijado en `application-test.yml`, `SEC-E3-03`)* | **`false`** *(ambos literales en `application-prod.yml`)* |
 | **Secretos** | `.env` local (ignorado por Git) | `.env` local o secretos efímeros de CI | Gestor de secretos / variables inyectadas en runtime |
 | **Logs** | Consola legible (`DEBUG`/`INFO`) | Consola / estructurado (`INFO`) | JSON estructurado a `stdout` (`INFO`/`WARN`/`ERROR`) |
 

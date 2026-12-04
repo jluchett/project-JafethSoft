@@ -1,8 +1,8 @@
 # Documentación Técnica del Módulo `com.jafethsoft.shared`
 
 **Responsable:** Especialista Backend Java (`backend-java`)  
-**Fecha:** 2026-12-03  
-**Rama:** `feat/wave1-e2-backend-shared` (Subtareas `E2.1` + `E2.2` + `E2.3`)  
+**Fecha:** 2026-12-03 *(actualizado el `2026-12-04` tras ajustes transversales de `E3.2` `3c7ac2c` en `shared.web`, `shared.config` y `ModularArchitectureTest`)*
+**Rama:** `feat/wave1-e2-backend-shared` (`E2.1`–`E2.4`, integrado en `main` `785118f`) + extensión transversal `E3.2` (`3c7ac2c`)
 **Referencias vinculantes:**
 - [decisions.md](../architecture/decisions.md) (`ADR-001`, `ADR-007`, `ADR-008`, `ADR-011`)
 - [postgresql-target-model.md](../architecture/postgresql-target-model.md) (§3.1 `control_consecutivos`)
@@ -23,15 +23,16 @@ El módulo `com.jafethsoft.shared` agrupa los bloques transversales reutilizable
 | `shared.application` | Servicios transversales y reglas de negocio compartidas (`ConsecutiveService`, `MoneyFormatter`, `NumberToWordsService`). | Depende únicamente de `shared.domain` y abstracciones Spring (`@Service`, `@Component`, `@Transactional`, `Clock`). Nunca importa `shared.infrastructure` ni `shared.web`. |
 | `shared.infrastructure.persistence` | Adaptadores de persistencia JDBC parametrizados (`JdbcConsecutiveControlRepository`). | Implementa puertos de `shared.domain` usando `JdbcClient` con bind parameters (0 concatenación SQL). |
 | `shared.infrastructure.flyway` | Guarda *fail-fast* de seguridad para `flyway.clean()` en pruebas (`SafeTestFlywayCleanGuard`, `TestFlywayMigrationConfig`). | Restringida estrictamente al perfil `test` y a `current_database() = 'jafethsoft_test'`. |
-| `shared.web` | Trazabilidad HTTP (`CorrelationIdFilter`) y manejo global de errores RFC 9457 (`GlobalExceptionHandler`, `ProblemErrorItem`). | No accede a `infrastructure` ni expone stack traces/SQL. |
-| `shared.config` | Reloj centralizado `America/Bogota` (`TimeConfig`) y metadatos OpenAPI (`OpenApiConfig`). | Configuración transversal sin lógica de negocio. |
+| `shared.web` | Trazabilidad HTTP (`CorrelationIdFilter`), construcción centralizada RFC 9457 (`ProblemDetailFactory`, `ProblemErrorItem`) y manejo global de errores (`GlobalExceptionHandler`, relanzando `AuthenticationException` y `AccessDeniedException` para `TC-SEC-07` sin acoplarse a `auth`). | No accede a `infrastructure`, no depende de `auth` y nunca expone stack traces ni SQL. |
+| `shared.config` | Reloj centralizado `America/Bogota` (`TimeConfig`) y metadatos/esquemas OpenAPI 3 (`OpenApiConfig`: `cookieAuth` `JSESSIONID` y `csrfToken` `X-XSRF-TOKEN`). | Configuración transversal sin lógica de negocio ni dependencias de módulos funcionales. |
 
-### Reglas ArchUnit que Protegen el Módulo (`ModularArchitectureTest` — `TC-NTW-04`)
+### Reglas ArchUnit que Protegen el Módulo (`ModularArchitectureTest` — `TC-NTW-04`, `6/6` activas)
 1. `sharedShouldNotDependOnFeatureModules`: `com.jafethsoft.shared..` tiene prohibido depender de `auth`, `treasury` o `reporting`.
-2. `webLayerShouldNotDependOnInfrastructureLayer`: ningún paquete `..web..` puede depender de `..infrastructure..`.
-3. `restControllersShouldNotExposeJpaEntities`: ningún método público de `@RestController` puede recibir ni devolver tipos `@Entity`.
-4. `noFieldInjectionWithAutowired`: inyección estrictamente por constructor; prohibido `@Autowired` en campos.
-5. `noCyclesBetweenSiblingPackages`: los módulos hermanos de `com.jafethsoft.(*)..` deben permanecer libres de ciclos.
+2. `domainLayerShouldNotDependOnSpringOrJpa`: ningún paquete `..domain..` puede depender de `org.springframework..` ni `jakarta.persistence..` (añadida en `E3.2`, `DEC-IMPL-15`).
+3. `webLayerShouldNotDependOnInfrastructureLayer`: ningún paquete `..web..` puede depender de `..infrastructure..`.
+4. `restControllersShouldNotExposeJpaEntities`: ningún método público de `@RestController` puede recibir ni devolver tipos `@Entity`.
+5. `noFieldInjectionWithAutowired`: inyección estrictamente por constructor; prohibido `@Autowired` en campos.
+6. `noCyclesBetweenSiblingPackages`: los módulos hermanos de `com.jafethsoft.(*)..` deben permanecer libres de ciclos.
 
 ---
 

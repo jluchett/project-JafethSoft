@@ -6,6 +6,21 @@ spring:
   flyway:
     clean-disabled: true
 
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true
+
+app:
+  auth:
+    bootstrap:
+      enabled: true
+    cookie:
+      secure: true
+    cors:
+      allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:}
+
 management:
   endpoint:
     health:
