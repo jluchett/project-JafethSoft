@@ -1,8 +1,8 @@
 # Propuesta de Arquitectura Destino — Modernización JafethSoft (VB.NET → Java Web)
 
 **Autor:** Arquitecto Principal (`migration-architect`)  
-**Fecha de actualización:** 2026-11-27 *(Gate Técnico `E0` aprobado — actualizando stack a Spring Boot `4.1.x`, JasperReports `7.1.1` + OpenPDF 3.x y `ADR-010`/`ADR-011`)*  
-**Estado:** **ARQUITECTURA BASE APROBADA TRAS CIERRE DEL GATE TÉCNICO `E0` — LISTA PARA AUTORIZACIÓN DE ETAPA `E1`**
+**Fecha de actualización:** 2026-12-04 *(Gate `E0`–`E2` cerrados e integrados en `main`; Etapa `E3` `auth` completada y aprobada por auditoría independiente QA `GO` §13 — `DEC-IMPL-14..16`)*
+**Estado:** **ARQUITECTURA EN EJECUCIÓN SUPERVISADA (`E0`–`E2` EN `main` `785118f`; `E3` COMPLETADA Y APROBADA POR QA `GO` §13, PENDIENTE COMMITS FINALES `E3.4` Y MERGE; `E4` Y `E6` AÚN NO INICIADAS)**
 
 > **Nota sobre versiones y licencias (Gate `E0` cerrado / `DEC-IMPL-13` aprobado `2026-12-02`):** Stack aprobado: `Java 21.0.6 LTS`, **`Spring Boot 4.1.x` (`4.1.3`)** (`ADR-011`, `DEC-GATE-01: Opción B`), `Maven 3.9.9`, `React 19 + Vite + TypeScript + Bootstrap 5.3`, `PostgreSQL 16.3 + Flyway 12.x` (gestionada por BOM de Spring Boot `4.1.3`, `v12.4.0`, Apache 2.0; `database/migrations/` como fuente única, `DEC-GATE-04: Opción A`), **`JasperReports 7.1.1 + jasperreports-openpdf:7.1.1`** (OpenPDF 3.x `MPL-2.0 OR LGPL-2.1+`, 0 AGPL, `DEC-GATE-02: Opción A`) y sesión HTTP `HttpOnly + Secure + SameSite=Lax` + CSRF + `Argon2id` (`ADR-010`, `DEC-GATE-03: Opción A`). Ver detalle en [phase-2-technical-gate.md](../implementation/phase-2-technical-gate.md).
 
@@ -53,7 +53,7 @@ flowchart TB
 ```text
 com.jafethsoft
 ├── shared/               # Excepciones RFC 7807, auditoría, NumberToWordsService, ConsecutiveService (SELECT FOR UPDATE), MoneyFormatter (redondeo HALF_UP), reloj America/Bogota
-├── auth/                 # Login, sesión/JWT, RBAC, usuarios, perfiles (01/02/03), política BCrypt/Argon2
+├── auth/                 # Sesión HTTP stateful + CSRF SPA, RBAC, usuarios, perfiles (01/02/03), Argon2id (DelegatingPasswordEncoder)
 ├── catalog/              # Clientes, proveedores, productos, unidades de medida, transportadoras, configuración de empresa
 ├── inventory/            # Ingresos (EDA), salidas (SDA), movimientos compensatorios por anulación, kardex (permite negativo) y existencias
 ├── billing/              # Facturas / Cuentas de Cobro (sin IVA, sin descuentos, inmutables), anulación transaccional con validación de abonos y devolución kardex
@@ -63,7 +63,7 @@ com.jafethsoft
 ```
 
 ### 3.2 Reglas de Dependencia y Capas
-- **Capas por módulo:** `web/` (`@RestController`, DTOs `record`, `@Valid`, `@PreAuthorize`) → `application/` (`@Service`, `@Transactional`, reglas de negocio e invariantes) → `domain/` (entidades JPA, enums, excepciones de dominio) → `infrastructure/` (`JpaRepository`, consultas parametrizadas).
+- **Capas por módulo:** `web/` (`@RestController`, DTOs `record`, `@Valid`, `@PreAuthorize`, filtros de seguridad) → `application/` (`@Service`, `@Transactional`, reglas de negocio e invariantes) → `domain/` (modelos puros, puertos, enums y excepciones de dominio **sin dependencias de Spring ni JPA**, verificado por ArchUnit `domainLayerShouldNotDependOnSpringOrJpa`) ← `infrastructure/` (entidades JPA `@Entity`, `JpaRepository`/`JdbcClient`, adaptadores y consultas parametrizadas).
 - **Fronteras:** `shared`, `auth` y `catalog` no dependen de módulos transaccionales. `billing` coordina con `receivables` (verificar 0 abonos activos antes de anular) y con `inventory` (registrar salida en venta y movimiento compensatorio en anulación dentro de la misma transacción `@Transactional`). `reporting` recibe proyecciones/DTOs desacoplados del modelo físico.
 
 ### 3.3 Diseño de Control Atómico de Consecutivos *(Decisión confirmada)*
@@ -114,7 +114,7 @@ Dentro de una única transacción `@Transactional` en `billing` (`POST /api/v1/f
 2. Toda anulación (de factura, egreso o abono) conserva el registro original y registra `anulado_por` (FK usuario), `anulado_en` (`TIMESTAMPTZ`), y `motivo_anulacion` (obligatorio, no vacío).
 3. Los documentos anulados se identifican obligatoriamente en consultas y reportes con aviso superior **`DOCUMENTO ANULADO`**, marca de agua diagonal **`ANULADO`** / **`ANULADA`** y bloque de auditoría (**usuario, fecha, hora y motivo**); los abonos anulados se excluyen de totales activos (saldos y cierre diario).
 4. Toda restricción de inmutabilidad, roles y reglas comerciales (sin IVA, sin descuentos, mínimo `\$1.000` COP en egresos, validación de abonos activos antes de anular factura) se aplica en **backend y frontend** (enforcement real con Spring Security + capa de servicio, y controles coherentes en React).
-5. Contraseñas hasheadas con **BCrypt** (cost >= 12) o **Argon2id**; login sin enumeración de usuarios y con protección contra fuerza bruta; 100% consultas parametrizadas.
+5. Contraseñas hasheadas con **`Argon2id`** primario bajo `DelegatingPasswordEncoder` (`m=19456 KiB`, `t=2`, `p=1`, `salt=16`, `hash=32`, + soporte de verificación `{bcrypt}` coste `12`, `0` `{noop}`, `ADR-010`); login sin enumeración de usuarios y con protección contra fuerza bruta/rate limit por IP; 100% consultas parametrizadas.
 
 ---
 
@@ -126,7 +126,7 @@ Dentro de una única transacción `@Transactional` en `billing` (`POST /api/v1/f
 
 | Módulo | Endpoints proyectados | Roles permitidos |
 |---|---|---|
-| `auth` *(Piloto)* | `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `POST /api/v1/auth/change-password` | Público (`csrf`, `login` con CSRF) / Autenticado (`ADR-010`, `DEC-IMPL-14`) |
+| `auth` *(Piloto)* | `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `POST /api/v1/auth/change-password` | Público (`csrf`, `login` con CSRF) / Autenticado (`ADR-010`, `DEC-IMPL-14..16`) |
 | `auth` *(Ola 2)* | `GET/POST/PUT/PATCH /api/v1/usuarios`, `GET /api/v1/perfiles` | Solo `ADMIN` |
 | `treasury` *(Piloto)* | `GET /api/v1/egresos`, `GET /api/v1/egresos/siguiente-numero-provisional`, `GET /api/v1/egresos/{numero}`, `GET /api/v1/egresos/{numero}/pdf` | `ADMIN`, `ACCOUNTANT`, `SELLER` |
 | `treasury` *(Piloto)* | `POST /api/v1/egresos` *(valida mínimo `\$1.000` COP en backend)* | `ADMIN`, `SELLER` |

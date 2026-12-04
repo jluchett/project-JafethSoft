@@ -1,8 +1,8 @@
 # Contrato API REST — Ola 1 (Piloto): Autenticación y Caja Menor
 
 **Responsable:** Arquitecto Principal (`migration-architect`)  
-**Fecha:** 2026-12-04 *(actualización contractual pre-`E3` — `DEC-IMPL-14`)*  
-**Estado:** **CONTRATO APROBADO (GATE `E0` + PRECISIONES `E3` — `ADR-010: Opción A` Sesión HTTP + Cookie `HttpOnly; Secure; SameSite=Lax` + CSRF SPA)**  
+**Fecha:** 2026-12-04 *(sincronizado en cierre de Etapa `E3` — `DEC-IMPL-14`, `DEC-IMPL-15`, `DEC-IMPL-16`)*
+**Estado:** **CONTRATO APROBADO (GATE `E0` + ETAPA `E3` `auth` IMPLEMENTADA Y APROBADA POR QA `GO` §13 — `ADR-010: Opción A` Sesión HTTP + Cookie `HttpOnly; Secure; SameSite=Lax` + CSRF SPA; `treasury`/`reporting` pendientes de `E4`/`E5`)**
 **Prefijo base:** `/api/v1`  
 **Formato de datos:** `application/json` (UTF-8), fechas ISO-8601 con offset `America/Bogota` (ej. `2026-11-27T14:35:10-05:00`), PDFs en `application/pdf`, errores en `application/problem+json` (RFC 7807 / RFC 9457).
 
@@ -15,10 +15,10 @@
    - Todo campo monetario almacenado (`valor`) se transmite como número decimal exacto de 2 decimales (ej. `15000.00` o `1500.50`) correspondiente a `BigDecimal` / `NUMERIC(14,2)`.
    - Adicionalmente, los DTOs de respuesta incluyen `valorVisual` (entero redondeado `HALF_UP`, ej. `15000` o `1501`) y/o `valorFormateado` (ej. `"$ 15.000"`), garantizando consistencia entre backend, UI y PDF sin modificar el valor almacenado.
 3. **Zona horaria (`America/Bogota`):** Todas las marcas temporales (`fecha`, `createdAt`, `anuladoEn`) se devuelven en ISO-8601 con zona `-05:00` (`America/Bogota`). Los filtros por rango (`fechaDesde`, `fechaHasta`) aceptan `YYYY-MM-DD` interpretados como `00:00:00-05:00` hasta `23:59:59.999999-05:00`.
-4. **Transporte de sesión, CSRF SPA y ciclo de vida (`ADR-010`, `DEC-IMPL-14`):**
-   - Sesión HTTP server-side con Cookie **`HttpOnly; Secure; SameSite=Lax`** (`Secure=true` literal en `prod`), timeout de inactividad **`30m`** y expiración absoluta máxima **`8h`** desde el inicio de sesión (`JAFETH_SESSION_CREATED_AT`), + protección CSRF SPA (`CookieCsrfTokenRepository.withHttpOnlyFalse()` + `SpaCsrfTokenRequestHandler` / `XorCsrfTokenRequestAttributeHandler`).
-   - La SPA inicializa la cookie `XSRF-TOKEN` mediante **`GET /api/v1/auth/csrf`** (`204 No Content`, público). **Todas** las peticiones mutantes (`POST`), incluido **`POST /api/v1/auth/login`**, exigen la cabecera `X-XSRF-TOKEN` (protección contra *Login CSRF*). Prohibido almacenar tokens o credenciales en `localStorage`/`sessionStorage`.
-   - En **toda** petición autenticada con identidad de usuario, el backend revalida `activo` en BD: si `activo = false`, invalida inmediatamente la sesión, expira la cookie y responde `401`. Adicionalmente, sobre `/api/v1/**` (evaluado con `PathPatternRequestMatcher`, inmune a *percent-encoding* CWE-436 / `SEC-E3-05`), si `must_change_password = true`, restringe el acceso a `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`, `POST /api/v1/auth/change-password` y `GET /api/v1/auth/csrf`, devolviendo `403 Forbidden` (`https://jafethsoft.local/problems/password-change-required`) en recursos operativos.
+4. **Transporte de sesión, CSRF SPA y ciclo de vida (`ADR-010`, `DEC-IMPL-14..16`):**
+   - Sesión HTTP server-side con Cookie **`HttpOnly; Secure; SameSite=Lax`** (`Secure=true` literal en `prod`), timeout de inactividad **`30m`** gobernado por `Clock` (`app.auth.session.idle-timeout`, atributo `JAFETH_SESSION_LAST_ACCESSED_AT`) y expiración absoluta máxima **`8h`** desde el inicio de sesión (`JAFETH_SESSION_CREATED_AT`), + protección CSRF SPA (`CookieCsrfTokenRepository.withHttpOnlyFalse()` + `SpaCsrfTokenRequestHandler` / `XorCsrfTokenRequestAttributeHandler`).
+   - La SPA inicializa la cookie `XSRF-TOKEN` mediante **`GET /api/v1/auth/csrf`** (`204 No Content`, público). **Todas** las peticiones mutantes (`POST`), incluido **`POST /api/v1/auth/login`**, exigen la cabecera `X-XSRF-TOKEN` (protección contra *Login CSRF*). Si una sesión expirada (`8h`/`30m`), revocada o de usuario inactivo llega sobre `GET /api/v1/auth/csrf` o `POST /api/v1/auth/login`, el backend invalida la sesión obsoleta, limpia el `SecurityContext`, emite `JSESSIONID=; Max-Age=0` y continúa la cadena sin cortocircuitar con `401` (`AUD-E3-01`). Prohibido almacenar tokens o credenciales en `localStorage`/`sessionStorage`.
+   - En **toda** petición autenticada con identidad de usuario (omitiendo `GET /actuator/health`), el backend revalida `activo` en BD: si `activo = false`, invalida inmediatamente la sesión, revoca todas las sesiones activas registradas del usuario (`ActiveUserSessionRegistry.revokeAllSessions`), expira la cookie y responde `401` (salvo limpieza y continuación en rutas públicas de recuperación). Adicionalmente, sobre `/api/v1/**` (evaluado con `PathPatternRequestMatcher`, inmune a *percent-encoding* CWE-436 / `SEC-E3-05`), si `must_change_password = true`, restringe el acceso a `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`, `POST /api/v1/auth/change-password`, `GET /api/v1/auth/csrf` y `POST /api/v1/auth/login`, devolviendo `403 Forbidden` (`https://jafethsoft.local/problems/password-change-required`) en recursos operativos.
 5. **Inmutabilidad estructural (`DC-04`, `ADR-003`):** El recurso `/api/v1/egresos` **NO expone** métodos `PUT`, `PATCH` ni `DELETE`. Cualquier invocación a esos verbos debe retornar `405 Method Not Allowed` (o `404`).
 
 ---
@@ -47,13 +47,14 @@ Todos los errores `4xx` y `5xx` devuelven un objeto `ProblemDetail` sin stack tr
 
 | Código HTTP | `type` recomendado | Escenarios |
 |---|---|---|
-| `400 Bad Request` | `validation-error` | Campos faltantes, `valor < 1000.00`, `motivo` vacío/espacios, rango de fechas invertido. |
+| `400 Bad Request` | `validation-error` / `malformed-request` | Campos faltantes, `valor < 1000.00`, `motivo` vacío/espacios, rango de fechas invertido (`validation-error`) o cuerpo JSON mal formado (`malformed-request`). |
 | `401 Unauthorized` | `authentication-failed` | Credenciales inválidas, usuario inactivo o cuenta temporalmente bloqueada (mensaje genérico idéntico sin enumeración) o sesión ausente/expirada. |
 | `403 Forbidden` | `access-denied` / `password-change-required` | Rol sin permiso (`ACCOUNTANT` creando egreso; `SELLER`/`ACCOUNTANT` anulando egreso), fallo CSRF o usuario con `must_change_password = true` intentando operar antes de cambiar contraseña (`type = https://jafethsoft.local/problems/password-change-required`). |
 | `404 Not Found` | `resource-not-found` | Egreso `{numero}` inexistente. |
 | `409 Conflict` | `business-conflict` | Intento de anular un egreso que ya está en estado `ANULADO`. |
 | `429 Too Many Requests` | `rate-limit-exceeded` | Exceso de intentos por IP en `/api/v1/auth/login` (`20 req / 15 min` en rate limiter acotado en memoria sobre `remoteAddr`, sin confiar en `X-Forwarded-For` no verificado; incluye cabecera `Retry-After`). |
 | `405 Method Not Allowed` | `method-not-allowed` | Intento de `PUT`, `PATCH` o `DELETE` sobre `/api/v1/egresos`. |
+| `500 Internal Server Error` | `internal-server-error` | Error interno no controlado (respuesta genérica con `correlationId`, sin stack traces ni SQL). |
 
 ---
 
@@ -225,9 +226,9 @@ Todos los errores `4xx` y `5xx` devuelven un objeto `ProblemDetail` sin stack tr
 |---|:---:|:---:|:---:|:---:|
 | `GET /api/v1/auth/csrf` | `204` | `204` | `204` | `204` |
 | `POST /api/v1/auth/login` | `200`/`400`/`401`/`403`/`429` | `200`/`400`/`401`/`403`/`429` | `200`/`400`/`401`/`403`/`429` | `200`/`400`/`401`/`403`/`429` |
-| `POST /api/v1/auth/logout` | `401` | `204` | `204` | `204` |
+| `POST /api/v1/auth/logout` | `401`/`403` *(sin CSRF: `403`; con CSRF sin sesión: `401`)* | `204` | `204` | `204` |
 | `GET /api/v1/auth/me` | `401` | `200` | `200` | `200` |
-| `POST /api/v1/auth/change-password` | `401` | `204` | `204` | `204` |
+| `POST /api/v1/auth/change-password` | `401`/`403` *(sin CSRF: `403`; con CSRF sin sesión: `401`)* | `204` | `204` | `204` |
 | `GET /api/v1/egresos` | `401` | `200` | `200` | `200` |
 | `GET /api/v1/egresos/siguiente-numero-provisional` | `401` | `200` | `200` | `200` |
 | `GET /api/v1/egresos/{numero}` | `401` | `200` | `200` | `200` |

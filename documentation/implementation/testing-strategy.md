@@ -2,8 +2,8 @@
 
 **Responsable de ejecución independiente:** `qa-security`  
 **Coordinación:** `migration-architect`  
-**Fecha:** 2026-12-04 *(actualizada tras validación QA `GO` de `E3.3`)*
-**Estado:** **EN EJECUCIÓN SUPERVISADA (`E1` y `E2` aprobadas; `E3.1` cerrada `33dc704`/`906abe3`; `E3.2` cerrada `3c7ac2c`/`4008730`; `E3.3` implementada y validada por QA `GO` §12, pendiente aprobación de cierre/commits; `E3.4`–`E8` pendientes de autorización expresa)**
+**Fecha:** 2026-12-04 *(actualizada tras auditoría independiente QA `GO` §13 y cierre documental `E3.4.4`)*
+**Estado:** **EN EJECUCIÓN SUPERVISADA (`E1` y `E2` aprobadas e integradas en `main` `785118f`; `E3` completada y aprobada por auditoría independiente QA `GO` §13 — `E3.1`: `33dc704`/`906abe3`, `E3.2`: `3c7ac2c`/`4008730`, `E3.3`: `cdf0bd1`/`b21208e`, `E3.4.1`–`E3.4.4` `239/239` OK, pendiente aprobación de commits finales `E3.4` y merge a `main`; `E4`–`E8` pendientes y NO iniciadas)**
 
 ---
 
@@ -87,9 +87,9 @@
 | **Etapa `E2` (`TS-SHR-01..06`)** | **Validado y Aprobado (`GO`)** | `140/140` OK en PG `16.3`, ArchUnit, `0` AGPL (`785118f`) | `QA-E2-04` diferido a `E5`/`PD-05`. |
 | **Subtarea `E3.1` (`TC-AUTH-01`, `TC-SEC-05/08`)** | **Validado y Aprobado (`GO`)** | `181/181` OK, `SEC-E1-01` cerrado, `187` deps `0` AGPL (`33dc704`, `906abe3`) | Concurrencia multi-hilo bootstrap en `E3.3`. |
 | **Subtarea `E3.2` (`TS-AUTH-01..07`, `TC-SEC-02/06/07`)** | **Validada por QA (`GO` Ronda 2) y Cerrada (`2026-12-04`)** | `224/224` OK (`206` Surefire + `18` Failsafe en PG `16.3`), `8/8` hallazgos cerrados (`security-findings.md` §11), commits `3c7ac2c` + `4008730` | Cubierta en `E3.3` la validación exhaustiva en Tomcat + PG `16.3`. |
-| **Subetapa `E3.3` (Líneas A–F: concurrencia, `Clock` `30m`/`8h`, multi-sesión, `activo=false`, anti-spoofing, RBAC 3 roles)** | **Implementada y Validada por QA (`GO` §12 — pendiente cierre/commits)** | `234/234` OK (`207` Surefire + `27` Failsafe en Tomcat 11 + PG `16.3`, `BruteForceAndRateLimitIT` `4/4`, `AuthFlowSecurityIT` `5/5`, `0` `Thread.sleep`), `0` hallazgos técnicos abiertos | Aprobación de cierre/commits `E3.3` y cierre consolidado de Gate `E3.4`. |
-| **Subetapa `E3.4` (`Gate E3 → E4/E6`)** | **Pendiente (sin iniciar hasta autorización expresa)** | — | Auditoría consolidada final Gate `E3`, verificación formal `DOC-E3-09`, `mvn dependency:tree` y dictamen `GO` de Etapa `E3`. |
-| **Etapas `E4`–`E8` (`TS-TRS`, `TS-RPT`, Frontend, E2E)** | **Pendiente (no iniciadas)** | — | Implementación y verificación posterior al Gate `E3`. |
+| **Subetapa `E3.3` (Líneas A–F: concurrencia, `Clock` `30m`/`8h`, multi-sesión, `activo=false`, anti-spoofing, RBAC 3 roles)** | **Cerrada y Aprobada (`GO` §12)** | `234/234` OK (`207` Surefire + `27` Failsafe en Tomcat 11 + PG `16.3`, `BruteForceAndRateLimitIT` `4/4`, `AuthFlowSecurityIT` `5/5`, `0` `Thread.sleep`), commits `cdf0bd1` + `b21208e` | Cierre consolidado ejecutado en `E3.4`. |
+| **Subetapa `E3.4` (`E3.4.1`–`E3.4.4`, `Gate E3 → E4/E6`)** | **Completada y Aprobada por QA (`GO` §13 — pendiente commits de cierre y merge a `main`)** | `239/239` OK (`210` Surefire + `29` Failsafe en Tomcat `11.0.27` + PG `16.3`, `ActiveUserSessionRegistryTest` `5/5`, `AuthSecurityYamlConfigTest` `8/8`, `AuthFlowSecurityIT` `7/7`), `187` deps `0` AGPL, `5/5` hallazgos `E3.4.1` + `DOC-E3-09` cerrados, `0` secretos, SHA-256 `jafeth.mdb` intacto (`security-findings.md` §13) | Aprobación del propietario para commits finales `E3.4` y `merge --no-ff` a `main`. |
+| **Etapas `E4`–`E8` (`TS-TRS`, `TS-RPT`, Frontend, E2E)** | **Pendiente (no iniciadas)** | — | Implementación y verificación posterior al cierre/merge de `E3` y autorización expresa. |
 
 ---
 

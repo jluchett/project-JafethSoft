@@ -2,12 +2,13 @@
 
 **Responsable independiente:** Especialista de QA y Seguridad (`qa-security`)  
 **Última actualización:** 2026-12-04  
-**Etapa actual:** Ola 1 (Piloto) — **Etapa `E3` / Subetapa `E3.3` — Dictamen Independiente `GO — SUBETAPA E3.3 APROBADA`** (`feat/wave1-e3-backend-auth`, pre-commit `E3.3` sobre `4008730`; `main` intacta en `785118f`) *(secciones históricas de `E1`, `E2.1`–`E2.4`, `E3.1` y `E3.2` preservadas intactas en §1–§11)*
-**Ramas auditadas:** `feat/wave1-e1-db-env` (`E1`), `feat/wave1-e2-backend-shared` (`E2.1`, `E2.2`, `E2.3`, `E2.4`), `feat/wave1-e3-backend-auth` (`E3.1`, `E3.2`, `E3.3`)
+**Etapa actual:** Ola 1 (Piloto) — **Etapa `E3` / Gate `E3 → E4/E6` (`E3.4`) — Dictamen Independiente `GO — ETAPA E3 APROBADA PARA CIERRE FORMAL`** (`feat/wave1-e3-backend-auth`, `E3.1`–`E3.3` commiteadas hasta `b21208e` + `E3.4.1`–`E3.4.3` verificadas `GO` con `239/239` OK + cierre documental `E3.4.4`; `main` intacta en `785118f`, sin commits de cierre `E3.4` ni merge aún) *(secciones históricas de `E1`, `E2.1`–`E2.4` y `E3.1`–`E3.3` preservadas intactas en §1–§12)*
+**Ramas auditadas:** `feat/wave1-e1-db-env` (`E1`), `feat/wave1-e2-backend-shared` (`E2.1`–`E2.4`), `feat/wave1-e3-backend-auth` (`E3.1`, `E3.2`, `E3.3`, `E3.4`)
 **Referencias vinculantes:**
-- [test-plan.md](test-plan.md) (`TC-DB-01` a `TC-DB-06`, §5 Criterios de Bloqueo)
+- [test-plan.md](test-plan.md) (`TC-DB-01..06`, `TC-CON-01..03`, `TC-MON-01/03`, `TC-NTW-01..04`, `TC-AUTH-01..05`, `TC-SEC-02/03/05/06/07/08`, §5 Criterios de Bloqueo)
 - [postgresql-target-model.md](../architecture/postgresql-target-model.md)
-- [decisions.md](../architecture/decisions.md) (`ADR-002`, `ADR-003`, `ADR-007`, `ADR-008`, `ADR-010`, `ADR-011`)
+- [decisions.md](../architecture/decisions.md) (`ADR-001` a `ADR-011`) y [decisions-log.md](../implementation/decisions-log.md) (`DEC-IMPL-01` a `DEC-IMPL-16`)
+- [module-auth.md](../implementation/module-auth.md) y [wave1-openapi-contract.md](../implementation/wave1-openapi-contract.md)
 - [local-setup.md](../operations/local-setup.md)
 
 ---
@@ -75,7 +76,7 @@
 - **Descripción:**
   1. La verificación de `spring.flyway.clean-disabled: true` en `application.yml`, `application-dev.yml` y `application-prod.yml`, así como la corrida e idempotencia de Flyway 11 (`flyway_schema_history`), corresponden a `E2` cuando se inicialice `backend/`.
   2. `docker-compose.yml` utiliza `postgres:16-alpine` para portabilidad local; en `local-setup.md` §5 se documenta la recomendación de fijar `postgres:16.3-alpine` o digest en pipelines CI.
-- **Estado:** **Abierto — Seguimiento obligatorio en `E2`**.
+- **Estado:** **Cerrado en alcance `E2`** *(ver §6.2 y §9.2: `clean-disabled: true` literal + Flyway `12.4.0` verificados; sub-ítem CI Docker tag/digest conservado en seguimiento para `E8`)*.
 
 ---
 
@@ -588,7 +589,7 @@
 - **Causa:** `module-auth.md` se encontraba sincronizada al cierre de `E3.2` y se actualiza en la consolidación documental de `E3.3`.
 - **Remediación:** Actualizadas §3, §5 y §6 de [module-auth.md](../implementation/module-auth.md) al consolidar la documentación obligatoria de `E3.3`.
 - **Prueba de regresión requerida:** Verificación documental independiente en `E3.4` confirmando concordancia 1:1 con código y pruebas.
-- **Estado:** **Remediado en documentación `E3.3` — pendiente verificación formal de cierre en `E3.4`**.
+- **Estado:** **Cerrado y verificado en `E3.4.3` / `E3.4.4`** *(ver §13.2)*.
 
 ### 12.3 Dictamen Formal — Subetapa `E3.3`
 
@@ -597,5 +598,62 @@
   - **Failsafe (`27/27` OK; `0` fallos, `0` errores, `0` omitidos — confirmado en `failsafe-summary.xml`):** `AdminBootstrapRunnerIT` (`2`), `UsuarioPersistenceIT` (`5`), `AuthEndpointsSmokeIT` (`2`), `BruteForceAndRateLimitIT` (`4`), `AuthFlowSecurityIT` (`5`), `ApplicationContextAndFlywayIT` (`2`), `BogotaTimeAndPrecisionIT` (`2`), `ConsecutiveServiceIT` (`5`).
   - **Total verificado:** **`234/234` OK**.
 - **Balance de hallazgos en `E3.3`:** `0` Críticos, `0` Altos, `0` Medios, `1` Bajo documental (`DOC-E3-09`, remediado en docs de `E3.3` con verificación formal de cierre en `E3.4`).
-- **Dictamen Formal de Subetapa `E3.3`:** **`GO — SUBETAPA E3.3 APROBADA`**.
-- **Siguiente paso habilitado (pendiente de revisión y autorización expresa del propietario):** Consolidar los commits propuestos de `E3.3` en `feat/wave1-e3-backend-auth` y posteriormente iniciar **`E3.4` (Gate `E3` → `E4`/`E6`)**.
+- **Dictamen Formal de Subetapa `E3.3`:** **`GO — SUBETAPA E3.3 APROBADA`** *(commits consolidados en `feat/wave1-e3-backend-auth`: `cdf0bd1` y `b21208e`)*.
+- **Siguiente paso habilitado:** Ejecución de la Subetapa **`E3.4` (`Gate E3 → E4/E6`)** *(ver §13)*.
+
+---
+
+## 13. Dictamen Final Consolidado de Salida — Gate `E3` → `E4 / E6` (`Subetapa E3.4`: `E3.4.1`–`E3.4.4`)
+
+**Fecha de auditoría independiente y dictamen consolidado:** `2026-12-04`
+**Rama auditada:** `feat/wave1-e3-backend-auth` (`E3.1`: `33dc704`, `906abe3`; `E3.2`: `3c7ac2c`, `4008730`; `E3.3`: `cdf0bd1`, `b21208e` + remediaciones `E3.4.1` verificadas en `E3.4.2`/`E3.4.3` + cierre documental `E3.4.4`)
+**Rama base verificada:** `main` intacta en `785118fa0a29747693dc57af739640c955db701b` (`785118f`)
+**Evidencia consolidada final:** Ejecución real `mvn clean verify` (`2026-12-04`, `BUILD SUCCESS` en `51.607 s`, Oracle JDK `21.0.6`, `UTF-8`, `America/Bogota`, Spring Boot `4.1.3`, Spring Security `7.1.3`, Apache Tomcat `11.0.27`, Flyway `12.4.0`, PostgreSQL `16.3` `jafethsoft_test`), auditoría de licencias `THIRD-PARTY.txt` (`187` artefactos) y revisión independiente línea por línea de `qa-security` (`E3.4.3`).
+
+### 13.1 Matriz Consolidada de Verificación — Criterios del Gate `E3` → `E4 / E6` (`test-plan.md` §5.2)
+
+| # | Criterio de Salida (`ADR-001`, `ADR-003`, `ADR-010`, `ADR-011`, `DEC-IMPL-14..16`) | Alcance Verificado | Resultado Independiente | Evidencia Verificada en Disco |
+|---|---|---|---|---|
+| 1 | **`mvn clean verify` verde en `backend` (Surefire + Failsafe)** | Ejecución completa tras `E3.4.1` en JDK `21.0.6` (`UTF-8`, `America/Bogota`) contra Tomcat `11.0.27` + PostgreSQL `16.3` (`jafethsoft_test`) | **APROBADO (`239/239`)** | `BUILD SUCCESS` (`51.607 s`). **Surefire `210/210`** (`16` suites: `ActiveUserSessionRegistryTest` `5`, `AuthSecurityYamlConfigTest` `8`, `AuthServiceTest` `13`, `SecurityAuditLoggerTest` `1`, `AuthControllerWebMvcTest` `9`, `AdminBootstrapServiceTest` `29`, `PasswordEncoderConfigTest` `5`, `LoginRateLimitServiceTest` `2`, `SecurityConfigCorsValidationTest` `6`, `ModularArchitectureTest` `6`, `GlobalExceptionHandlerTest` `12`, resto `shared`). **Failsafe `29/29`** (`failsafe-summary.xml`: `AuthFlowSecurityIT` `7`, `BruteForceAndRateLimitIT` `4`, `UsuarioPersistenceIT` `5`, `AuthEndpointsSmokeIT` `2`, `AdminBootstrapRunnerIT` `2`, + `9` ITs `shared`). `0` fallos, `0` errores, `0` omitidas, `0` `Thread.sleep`. |
+| 2 | **Remediaciones de auditoría previa `E3.4` (`AUD-E3-01`, `AUD-E3-02`, `SEC-E3-10` [log], `AUD-E3-06` [*fail-fast*], `AUD-E3-03(b)`)** | Recuperación de rutas públicas ante sesiones obsoletas manteniendo CSRF obligatorio y sin `SecurityContext` vivo; atomicidad por `userId` en `ActiveUserSessionRegistry` con `invalidate()` fuera de `compute(...)`; log `PASSWORD_CHANGE_FAILED`; *fail-fast* `BruteForce`; `@Parameter(hidden = true)` en `CsrfToken` | **APROBADO (`5/5` CERRADOS)** | Revisión independiente línea por línea de los `7` archivos productivos y `5` suites de prueba (`E3.4.3`), `0` defectos técnicos nuevos introducidos. |
+| 3 | **Controles de seguridad OWASP ASVS (`TC-AUTH-01..05`, `TC-SEC-02/03/05/06/07`)** | `Argon2id`, anti-enumeración 4 vías + `DUMMY_PASSWORD_HASH`, fuerza bruta `5/15m` concurrente (`12` hilos), rate limit IP `20/15m` anti-spoofing, CSRF SPA en todos los `POST` + CWE-436 (`PathPatternRequestMatcher`), sesiones `30m`/`8h` por `Clock`, expulsión inmediata `activo=false`, RBAC 3 roles, headers, CORS *fail-closed*, Swagger `false` literal en `prod` | **APROBADO** | `BruteForceAndRateLimitIT` (`4/4`), `AuthFlowSecurityIT` (`7/7`), `AuthEndpointsSmokeIT` (`2/2`), `AuthControllerWebMvcTest` (`9/9`), `AuthSecurityYamlConfigTest` (`8/8`), `SecurityConfigCorsValidationTest` (`6/6`), `AdminBootstrapRunnerIT` (`2/2`). |
+| 4 | **Licencias y árbol de dependencias (`TC-SEC-08`)** | Reconfirmación `E3.4.2` con `license-maven-plugin:2.6.0:add-third-party` y `mvn -o dependency:tree` (`pom.xml` sin cambios desde `E3.1` `906abe3`) | **APROBADO (`0` AGPL)** | `backend/target/license-audit/THIRD-PARTY.txt`: `187` artefactos, **`0` AGPL**, **`0` `itext`/`lowagie`** (`bcprov-jdk18on:1.87` Bouncy Castle Licence MIT-equivalente; `spring-security-*:7.1.3` Apache-2.0; `openpdf:3.0.5.jaspersoft.1` MPL-2.0/LGPL-2.1+). |
+| 5 | **Integridad de alcance, secretos, ArchUnit y legado** | `0` secretos en `backend/src/main` y `documentation/`; `0` cambios en `pom.xml`, `database/`, `frontend/`, `reports/`, `legacy-vbnet/`, `treasury`, `reporting`; `ModularArchitectureTest` `6/6`; SHA-256 `jafeth.mdb` | **APROBADO** | Escaneo de secretos (`0` hallazgos), `git diff --check` (`0` advertencias), `ModularArchitectureTest` (`6/6`), SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`. |
+| 6 | **Documentación y cierre de `DOC-E3-09`** | Sincronización de `module-auth.md` (`L5`, `L11`, §2–§6), `DEC-IMPL-16`, `G-01`–`G-05` y consistencia transversal de los 11 documentos de cierre `E3.4.4` | **APROBADO (`DOC-E3-09` CERRADO)** | Auditoría `E3.4.3` + verificación documental integral `E3.4.4` (`0` enlaces rotos, `0` contradicciones con código ni Git). |
+
+### 13.2 Bitácora de Hallazgos Cerrados en `E3.4` (`6/6` con Evidencia Verificada)
+
+| ID | Severidad Original | Subtarea de Remediación | Evidencia en Código / Documentación | Prueba y Validación Independiente (`E3.4.3`) | Estado Final |
+|---|---|---|---|---|---|
+| **`AUD-E3-01`** | **Media** | `E3.4.1` | [AbsoluteSessionExpirationFilter.java](../../backend/src/main/java/com/jafethsoft/auth/web/filter/AbsoluteSessionExpirationFilter.java#L42-L160), [MustChangePasswordGuardFilter.java](../../backend/src/main/java/com/jafethsoft/auth/web/filter/MustChangePasswordGuardFilter.java#L39-L122): omite `GET /actuator/health`; en `GET /api/v1/auth/csrf` y `POST /api/v1/auth/login` con sesión obsoleta (`8h`/`30m`/revocada/`!activo`) invalida sesión, limpia `SecurityContextHolder`, expira `JSESSIONID` (`Max-Age=0`) y continúa la cadena (manteniendo CSRF obligatorio y `PathPatternRequestMatcher` anti-CWE-436); incluye `POST /api/v1/auth/login` en `ALLOWLIST_MATCHER`. | `AuthFlowSecurityIT.g1` (`7/7` OK en Tomcat `11.0.27` + PG `16.3`), verificado por `qa-security` en `E3.4.3`. | **CERRADO Y VERIFICADO** |
+| **`AUD-E3-02`** | **Media** | `E3.4.1` | [ActiveUserSessionRegistry.java](../../backend/src/main/java/com/jafethsoft/auth/web/ActiveUserSessionRegistry.java#L30-L162): mutaciones atómicas por `userId` vía `ConcurrentHashMap#compute`/`computeIfPresent`; extracción de sesiones a invalidar y ejecución de `otherSession.invalidate()` estrictamente fuera del lambda atómico; `revokedSessionIds.remove(sessionId)` en `finally`. | `ActiveUserSessionRegistryTest` (`5/5` OK: reentrancia síncrona `HttpSessionDestroyedEvent` + `12` hilos × `60` iteraciones mismo `userId`, `0` huérfanos), verificado por `qa-security` en `E3.4.3`. | **CERRADO Y VERIFICADO** |
+| **`SEC-E3-10`** *(auditoría)* | **Baja** | `E3.4.1` | [SecurityAuditLogger.java](../../backend/src/main/java/com/jafethsoft/auth/application/SecurityAuditLogger.java#L67-L74) y [AuthService.java](../../backend/src/main/java/com/jafethsoft/auth/application/AuthService.java#L147-L162): evento `SECURITY_EVENT=PASSWORD_CHANGE_FAILED` sanitizado anti-CRLF (sin contraseñas ni tokens) en `invalid_current_password` y `account_inactive`. | `SecurityAuditLoggerTest` (`1/1` OK) y `AuthServiceTest` (`13/13` OK), verificado por `qa-security` en `E3.4.3`. | **CERRADO (auditoría) — rate limit diferido a `E8`** |
+| **`AUD-E3-06`** *(*fail-fast*)* | **Baja** | `E3.4.1` | [AuthProperties.java](../../backend/src/main/java/com/jafethsoft/auth/config/AuthProperties.java#L81-L95): validación *fail-fast* en constructor compacto de `BruteForce` (`maxFailedAttempts` `1..Short.MAX_VALUE`, `lockoutMinutes >= 1`). | `AuthSecurityYamlConfigTest` (`8/8` OK), verificado por `qa-security` en `E3.4.3`. | **CERRADO (*fail-fast*) — código muerto cosmético diferido** |
+| **`AUD-E3-03(b)`** | **Baja** | `E3.4.1` | [AuthController.java](../../backend/src/main/java/com/jafethsoft/auth/web/AuthController.java#L12) y L54: `@Parameter(hidden = true)` sobre `CsrfToken csrfToken`. | `AuthFlowSecurityIT.g2` (`GET /v3/api-docs` confirma `0` parámetros en `GET /api/v1/auth/csrf`), verificado por `qa-security` en `E3.4.3`. | **CERRADO (`(b)`) — pulido OpenAPI `(a,c)` diferido a `E4`/`E6`** |
+| **`DOC-E3-09`** | **Baja** *(Doc)* | `E3.3` + `E3.4.4` | [module-auth.md](../implementation/module-auth.md): sincronización completa (§2–§6, cabecera `L5`/`L11`, tabla de hallazgos `§4` y trazabilidad `§6` con `239/239`). | Auditoría independiente `qa-security` (`E3.4.3`) confirmando concordancia 1:1 con código y reportes en disco + cierre final `E3.4.4`. | **CERRADO Y VERIFICADO** |
+
+### 13.3 Balance Consolidado de la Etapa `E3` y Elementos Diferidos / Riesgos Aceptados (NO Cerrados)
+
+- **Balance acumulado de Etapa `E3` (`E3.1`–`E3.4`):**
+  - **Críticos abiertos:** **0**
+  - **Altos abiertos:** **0** *(1 detectado y cerrado: `SEC-E3-05`)*
+  - **Medios abiertos:** **0** *(5 detectados/heredados y cerrados: `SEC-E1-01`, `SEC-E3-01`, `QA-E3-06`, `AUD-E3-01`, `AUD-E3-02`)*
+  - **Bajos cerrados en `E3`:** **10** (`QA-E3-02`, `SEC-E3-03`, `SEC-E3-04`, `QA-E3-07`, `QA-E3-08`, `DOC-E3-09`, `SEC-E3-10` [auditoría], `AUD-E3-06` [*fail-fast*], `AUD-E3-03(b)` + `G-01..G-05` documentales)
+- **Elementos explícitamente diferidos y riesgos aceptados (conservan estado abierto / diferido; NO se declaran resueltos):**
+
+| ID / Concepto | Severidad / Tipo | Etapa Destino | Estado Real (Conservado) |
+|---|---|---|---|
+| **`AUD-E3-05`** (retirar `.allowEmptyShould(true)` y ampliar reglas ArchUnit `..application..`/`..domain..`) | Baja | **`E4`** | **Diferido a `E4`** *(coherente con §6.4)* |
+| **`AUD-E3-03(a,c)`** (pulido OpenAPI 3 AND compuesto y `@Content ProblemDetail`/`Retry-After` en `@ApiResponse`) | Baja | **`E4` / `E6`** | **Diferido a `E4`/`E6`** *(el contrato autoritativo es `wave1-openapi-contract.md`)* |
+| **`QA-E2-04`** (reglas gramaticales para sufijos alternos en `NumberToWordsService` / `PD-05`) | Baja *(heredado `E2`)* | **`E5`** | **Abierto en backlog para `E5`** |
+| **`SEC-E3-10` (rate limit en `change-password`)** | Baja | **`E8`** | **Diferido a `E8`** *(mitigado por sesión activa + CSRF + `Argon2id`)* |
+| **Limitación F — SCA / escaneo automatizado de CVEs en dependencias Maven** | Riesgo aceptado | **`E8`** | **Diferido a `E8`** *(versiones activas al día: Boot `4.1.3`, Security `7.1.3`, BC `1.87`, PG JDBC `42.7.14`)* |
+| **`SEC-E1-03`** (rol runtime BD sin `DELETE`/`TRUNCATE` en producción) y **sub-ítem CI Docker de `QA-E1-05`** | Baja *(heredado `E1`)* | **`E8`** | **Abiertos en seguimiento para `E8`** |
+| **`AUD-E3-04`** (redundancia menor `SpaCsrfTokenRequestHandler` / `CsrfCookieFilter`) y **`RateLimitExceededException`** sin invocación (`AUD-E3-06`) | Baja *(cosmético)* | **Backlog** | **Aceptado sin impacto de seguridad** |
+| **Sesiones HTTP y rate limiter en memoria (`ADR-010`, `DEC-IMPL-14`)** | Limitación arquitectónica Ola 1 | **Producción multi-instancia** | **Aceptada para monolito instancia única en Ola 1** *(sin Redis)* |
+| **Revocación inmediata ante cambio de rol (`perfil_id`)** | Nota preventiva | **Ola 2** *(admin usuarios)* | **Trazada para Ola 2** *(`ActiveUserSessionRegistry.revokeAllSessions` ya listo)* |
+
+### 13.4 Dictamen Formal de Salida — Gate `E3` → `E4 / E6`
+
+- **Dictamen Formal Consolidado (`qa-security` `E3.4.3` + cierre documental `E3.4.4`):** **`GO — ETAPA E3 APROBADA PARA CIERRE FORMAL`**.
+- **Estado de autorización:** Pendiente revisión del propietario y autorización expresa para crear los commits de cierre `E3.4` en `feat/wave1-e3-backend-auth` e integrar la Etapa `E3` en `main` (`merge --no-ff`). **Las etapas `E4` (`treasury`) y `E6` (`frontend`) NO han sido iniciadas** y quedan habilitadas para su autorización una vez cerrado el merge de `E3`.

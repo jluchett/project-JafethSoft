@@ -2,7 +2,7 @@
 
 **Coordinador:** Arquitecto Principal (`migration-architect`)  
 **Última actualización:** 2026-12-04  
-**Estado global de la Ola 1:** **ETAPA `E3` EN PROGRESO — `E3.1` (`33dc704`, `906abe3`) Y `E3.2` (`3c7ac2c`, `4008730`) CERRADAS; SUBETAPA `E3.3` IMPLEMENTADA Y VALIDADA POR QA (`GO`, `security-findings.md` §12, `234/234` OK EN PG `16.3`) EN `feat/wave1-e3-backend-auth` — PENDIENTE REVISIÓN, APROBACIÓN DE COMMITS `E3.3` Y AUTORIZACIÓN EXPRESA PARA `E3.4` (SIN MERGE A `main` NI PUSH)**
+**Estado global de la Ola 1:** **ETAPA `E3` COMPLETADA Y APROBADA POR AUDITORÍA INDEPENDIENTE QA (`GO`, `security-findings.md` §13, `239/239` OK EN TOMCAT `11.0.27` + PG `16.3`) EN `feat/wave1-e3-backend-auth` — CIERRE DOCUMENTAL `E3.4.4` COMPLETADO; PENDIENTE REVISIÓN, APROBACIÓN DE COMMITS FINALES `E3.4` Y `merge --no-ff` A `main` (`E4` Y `E6` AÚN NO INICIADAS)**
 
 ---
 
@@ -13,11 +13,11 @@
 | **PLAN** | Planificación detallada Ola 1 | `migration-architect` | **Aprobada** | 100% | Commit `d6041cd` |
 | **E0** | Higiene Git y Gate Técnico (Pre-Código) | `migration-architect`, `database-specialist`, `reports-specialist`, `qa-security` | **Completada y Aprobada** | 100% | Commits `2765de0`, `d6041cd`, `7b050e9`, `24f4e67` |
 | **E1** | Entorno Local y Cimiento PostgreSQL + Flyway | `devops`, `database-specialist`, `qa-security` | **Completada y Aprobada (`GO`)** | 100% | Integrada en `main` (`8b0ea52`); `V1`, `V2` y `TC-DB-01..06` 100% verdes en `jafethsoft_test` |
-| **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security`, `migration-architect` | **Completada y Aprobada (`GO`)** | 100% | Rama `feat/wave1-e2-backend-shared` (`bbf8e60` `E2.1`, `3efcd7d` `E2.2`, `0acbd30` `E2.3` + cierre `E2.4`): `131/131` Surefire + `9/9` Failsafe = `140/140` OK en PG `16.3`, `0` AGPL, `0` secretos, legado intacto, dictamen `GO` (`security-findings.md` §9) |
-| **E3** | Módulo `auth` (Login, Sesión, Fuerza Bruta, RBAC) | `backend-java`, `database-specialist`, `qa-security`, `migration-architect` | **En progreso (`E3.1`–`E3.2` cerradas; `E3.3` validada `GO` QA; `E3.4` pendiente)** | 85% | Rama `feat/wave1-e3-backend-auth`: `E3.1` (`33dc704`, `906abe3`), `E3.2` (`3c7ac2c`, `4008730`) y `E3.3` validada por QA (`GO` §12, `207` Surefire + `27` Failsafe = `234/234` OK en PG `16.3`, líneas A–F completas); pendiente aprobación de cierre/commits `E3.3` y autorización `E3.4` |
-| **E4** | Módulo `treasury` (Backend Caja Menor / Egresos) | `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E3` |
-| **E5** | Módulo `reporting` (`recibo_egreso.jrxml` + PDF) | `reports-specialist`, `backend-java`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E4` |
-| **E6** | Frontend Plataforma Base, Sistema Visual y Auth | `frontend-uiux`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E0` y `E3` |
+| **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security`, `migration-architect` | **Completada y Aprobada (`GO`)** | 100% | Integrada en `main` (`785118f`); rama `feat/wave1-e2-backend-shared` (`bbf8e60` `E2.1`, `3efcd7d` `E2.2`, `0acbd30` `E2.3`, `dff667d` `E2.4`): `131/131` Surefire + `9/9` Failsafe = `140/140` OK en PG `16.3`, `0` AGPL, `0` secretos, legado intacto, dictamen `GO` (`security-findings.md` §9) |
+| **E3** | Módulo `auth` (Login, Sesión, Fuerza Bruta, RBAC) | `backend-java`, `database-specialist`, `qa-security`, `migration-architect` | **Completada y Aprobada por QA (`GO` §13 — pendiente commits finales `E3.4` y merge a `main`)** | 100% | Rama `feat/wave1-e3-backend-auth`: `E3.1` (`33dc704`, `906abe3`), `E3.2` (`3c7ac2c`, `4008730`), `E3.3` (`cdf0bd1`, `b21208e`) y `E3.4` (`E3.4.1`–`E3.4.4`): `210/210` Surefire + `29/29` Failsafe = `239/239` OK en Tomcat `11.0.27` + PG `16.3`, `187` deps `0` AGPL, `5/5` hallazgos `E3.4.1` + `DOC-E3-09` cerrados, dictamen `GO` (`security-findings.md` §13) |
+| **E4** | Módulo `treasury` (Backend Caja Menor / Egresos) | `backend-java`, `qa-security` | **Pendiente (no iniciada)** | 0% | Pendiente cierre/merge de `E3` y autorización expresa del propietario |
+| **E5** | Módulo `reporting` (`recibo_egreso.jrxml` + PDF) | `reports-specialist`, `backend-java`, `qa-security` | **Pendiente (no iniciada)** | 0% | Bloqueada por `E4` |
+| **E6** | Frontend Plataforma Base, Sistema Visual y Auth | `frontend-uiux`, `qa-security` | **Pendiente (no iniciada)** | 0% | Pendiente cierre/merge de `E3` y autorización expresa del propietario |
 | **E7** | Frontend Caja Menor / Egresos | `frontend-uiux`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E4`, `E5` y `E6` |
 | **E8** | Verificación Integral QA/Seguridad y Cierre Ola 1 | `qa-security`, `devops`, `reports-specialist`, `migration-architect` | **Pendiente** | 0% | Bloqueada por `E5` y `E7` |
 
@@ -180,7 +180,7 @@
   - Integridad del legado: SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B` (intacto).
 - **Balance de hallazgos Etapa `E2`:** `0` Críticos, `0` Altos, `0` Medios; `4` ítems cerrados y verificados en `E2` (`QA-E1-05` alcance `E2`, `SEC-E2-01`, `SEC-E2-02`, `QA-E2-03`); `1` Bajo diferido explícitamente (`QA-E2-04` para `E5`/`PD-05`); notas preventivas trazadas para `E3`/`E4`/`E8`.
 - **Resultado:** **Etapa `E2` Completada y Aprobada (`GO` QA + Sign-off formal del propietario el `2026-12-03`) — Integración en `main` mediante `merge --no-ff` autorizada; `E3` sin iniciar hasta autorización explícita.**
-- **Commit asociado:** `docs(e2): registrar auditoria consolidada QA y dictamen GO de cierre Gate E2 (E2.4)` en `feat/wave1-e2-backend-shared` (integrado en `main` con `merge --no-ff`).
+- **Commit asociado:** `dff667d` (`docs(e2): registrar auditoria consolidada QA y dictamen GO de cierre Gate E2 (E2.4)`) en `feat/wave1-e2-backend-shared`, integrado en `main` mediante `merge --no-ff` en `785118f`.
 
 ### Tarea `E3.1` — Actualización Contractual Pre-`E3`, Dependencias Security `7.1.3`/`Argon2id`, Persistencia `V1`, `AdminBootstrapRunner` y Línea Base *Fail-Closed* (Rama `feat/wave1-e3-backend-auth`)
 - **Identificador:** `E3.1`
@@ -254,8 +254,28 @@
     - **Total:** **`234/234` OK** (`0` fallos, `0` errores, `0` omitidos; `0` `Thread.sleep`).
   - Auditoría independiente `qa-security` (`security-findings.md` §12): **`0` Críticos, `0` Altos, `0` Medios, `1` Bajo documental (`DOC-E3-09`, remediado en `module-auth.md`, verificación formal en `E3.4`)**, dictamen **`GO — SUBETAPA E3.3 APROBADA`**.
   - Integridad de alcance y legado: `0` cambios en `backend/pom.xml`, `database/`, `frontend/`, `reports/`, `legacy-vbnet/`, `treasury` y `reporting`; SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`.
-- **Resultado:** **Implementada y Validada por QA (`GO` §12) — Pendiente revisión del propietario, autorización de commits `E3.3` y autorización expresa para iniciar `E3.4`.**
-- **Commits asociados:** *Pendientes de aprobación del propietario (sin commits aún).*
+- **Resultado:** **Cerrada y Aprobada (`GO` §12 + aprobación del propietario `2026-12-04`).**
+- **Commits asociados (`feat/wave1-e3-backend-auth`):**
+  - `cdf0bd1` (`test(auth): endurecer expiracion 30m/8h por Clock y agregar suites IT de concurrencia, sesiones y RBAC (E3.3)` — `12` archivos en `backend/`)
+  - `b21208e` (`docs(e3): registrar resultados E3.3, auditoria QA GO y trazabilidad actualizada` — `6` archivos en `documentation/`)
+
+### Tarea `E3.4` — Auditoría Previa Integral, Remediaciones (`E3.4.1`), Verificación (`E3.4.2`), Auditoría Independiente (`E3.4.3`) y Cierre Documental del Gate `E3 → E4/E6` (`E3.4.4`) (Rama `feat/wave1-e3-backend-auth`)
+- **Identificador:** `E3.4` (`E3.4.1`, `E3.4.2`, `E3.4.3`, `E3.4.4`)
+- **Objetivo:** Auditar conjuntamente `E3.1`–`E3.3`, remediar los hallazgos Medios reales detectados (`AUD-E3-01` recuperación ante sesiones obsoletas en rutas públicas y `AUD-E3-02` atomicidad concurrente de `ActiveUserSessionRegistry`) junto con los 3 *quick wins* autorizados (`SEC-E3-10` log `PASSWORD_CHANGE_FAILED`, `AUD-E3-06` *fail-fast* `BruteForce`, `AUD-E3-03(b)` `@Parameter(hidden = true)`), reconfirmar `mvn clean verify` y licencias (`0` AGPL), obtener dictamen independiente `GO` de `qa-security` (`E3.4.3`) y ejecutar el cierre documental integral (`E3.4.4`, `DEC-IMPL-16`, `DOC-E3-09`, `G-01`–`G-05`, `§13` de `security-findings.md`).
+- **Agentes responsables:** `backend-java` (`E3.4.1`), `qa-security` (revisión previa y auditoría independiente `E3.4.3` `GO` §13), `migration-architect` (coordinación, `E3.4.2` y cierre documental `E3.4.4`).
+- **Archivos modificados en `E3.4.1` (`12` en `backend/` + `1` en `documentation/`):**
+  - Backend producción (`7`): `AbsoluteSessionExpirationFilter.java`, `MustChangePasswordGuardFilter.java`, `ActiveUserSessionRegistry.java`, `SecurityAuditLogger.java`, `AuthService.java`, `AuthProperties.java`, `AuthController.java`.
+  - Backend pruebas (`5`): `ActiveUserSessionRegistryTest.java`, `SecurityAuditLoggerTest.java`, `AuthServiceTest.java`, `AuthSecurityYamlConfigTest.java`, `AuthFlowSecurityIT.java`.
+- **Archivos modificados en `E3.4.4` (`11` en `documentation/`, incluyendo `module-auth.md`):**
+  - `documentation/implementation/module-auth.md`, `documentation/qa/security-findings.md` (§13 + cierre `DOC-E3-09` y `QA-E1-05`), `documentation/implementation/progress.md`, `documentation/implementation/decisions-log.md` (`DEC-IMPL-16`), `documentation/architecture/target-architecture.md`, `documentation/qa/test-plan.md`, `documentation/implementation/implementation-plan.md`, `documentation/implementation/testing-strategy.md`, `documentation/implementation/wave1-openapi-contract.md`, `documentation/implementation/module-shared.md`, `documentation/operations/local-setup.md`.
+- **Pruebas y verificaciones ejecutadas (`2026-12-04`):**
+  - Pruebas específicas `E3.4.1`: `27/27` unitarias (`5.820 s`) + `AuthFlowSecurityIT` `7/7` (`16.300 s`, Tomcat `11.0.27` + PG `16.3`).
+  - `mvn clean verify` completo (Oracle JDK `21.0.6`, UTF-8, `America/Bogota`, PG `16.3` `jafethsoft_test`): **`BUILD SUCCESS` (`51.607 s`)** — **Surefire `210/210` OK** + **Failsafe `29/29` OK** = **`239/239` OK** (`0` fallos, `0` errores, `0` omitidas; `0` `Thread.sleep`).
+  - Licencias y dependencias (`E3.4.2`): `187` artefactos en `THIRD-PARTY.txt` y `dependency-tree.txt`, **`0` AGPL**, **`0` `itext`/`lowagie`**, `backend/pom.xml` intacto desde `E3.1`.
+  - Auditoría independiente `qa-security` (`E3.4.3`, `security-findings.md` §13): **`5/5` hallazgos técnicos de `E3.4.1` cerrados y verificados + `DOC-E3-09` cerrado**, **`0` hallazgos Críticos/Altos/Medios abiertos**, **`0` defectos nuevos**, dictamen **`GO — ETAPA E3 APROBADA PARA CIERRE FORMAL`**.
+  - Integridad de alcance y legado: `0` secretos; `0` cambios en `backend/pom.xml`, `database/`, `frontend/`, `reports/`, `legacy-vbnet/`, `treasury` y `reporting`; SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`; `main` intacta en `785118f`.
+- **Resultado:** **Etapa `E3` Completada y Aprobada por QA (`GO` §13) — Cierre documental `E3.4.4` completado; pendiente revisión y autorización expresa del propietario para crear los commits de cierre `E3.4` y posterior `merge --no-ff` en `main` (`E4` y `E6` aún NO iniciadas).**
+- **Commits asociados (`E3.4`):** *Pendientes de aprobación expresa del propietario (sin commits aún).*
 
 ---
 
@@ -263,7 +283,7 @@
 
 | ID | Módulo | Funcionalidad Original | Implementación Nueva (Ola 1) | Prueba / Validación | Estado | Evidencia |
 |---|---|---|---|---|---|---|
-| **TRZ-W1-01** | `auth` | `frm_controlacceso`, `tbl_usuarios`, `tbl_perfiles`, `encrip` | Login/Logout/Me/Change-Password/CSRF, `Argon2id`, fuerza bruta sin enumeración, sesiones `30m`/`8h`, RBAC 3 roles | `TC-AUTH-01..05`, `TC-SEC-02/03/05/06/07/08` | `probado` | `ADR-010`, `DEC-IMPL-14/15`, `wave1-openapi-contract.md`, `module-auth.md`; `E3.1` (`33dc704`, `906abe3`) + `E3.2` (`3c7ac2c`, `4008730`) cerradas + `E3.3` validada por QA (`GO` §12, `234/234` OK en Tomcat 11 + PG `16.3`, líneas A–F completas); pendiente cierre `E3.3` y Gate `E3.4` para pasar a `aprobado` |
+| **TRZ-W1-01** | `auth` | `frm_controlacceso`, `tbl_usuarios`, `tbl_perfiles`, `encrip` | Login/Logout/Me/Change-Password/CSRF, `Argon2id`, fuerza bruta sin enumeración, sesiones `30m`/`8h` por `Clock`, recuperación en rutas públicas, registro atómico de sesiones, RBAC 3 roles | `TC-AUTH-01..05`, `TC-SEC-02/03/05/06/07/08` | `aprobado` | `ADR-010`, `DEC-IMPL-14/15/16`, `wave1-openapi-contract.md`, `module-auth.md`; `E3.1` (`33dc704`, `906abe3`), `E3.2` (`3c7ac2c`, `4008730`), `E3.3` (`cdf0bd1`, `b21208e`) y `E3.4` (`E3.4.1`–`E3.4.4`): `239/239` OK en Tomcat `11.0.27` + PG `16.3`, `187` deps `0` AGPL, `0` hallazgos Críticos/Altos/Medios abiertos, dictamen QA `GO` (`security-findings.md` §13); pendiente únicamente aprobación de commits `E3.4` y merge a `main` |
 | **TRZ-W1-02** | `shared` | `consecutivo` (`MAX(VAL)+1`), `simbolos()`, formato Windows | `ConsecutiveService` (`SELECT FOR UPDATE`), `MoneyFormatter` (`HALF_UP`), `NumberToWordsService`, `America/Bogota`, `ProblemDetail` | `TC-CON-01..03`, `TC-MON-01/03`, `TC-NTW-01..04` | `aprobado` | `bbf8e60` (`E2.1`), `3efcd7d` (`E2.2`), `0acbd30` (`E2.3`) + cierre `E2.4`: `140/140` OK en PG `16.3`, `0` AGPL, `module-shared.md`, dictamen `GO` (`security-findings.md` §9) + sign-off formal propietario (`2026-12-03`) |
 | **TRZ-W1-03** | `treasury` | `frm_cajamenor.btn_grabar_Click`, `cajamenor` | Provisional, `POST /egresos` (`>= $1.000`, atómico, `ADMIN`/`SELLER`), listado filtrable y detalle (3 roles) | `TC-DB-01..06`, `TC-RBAC-01..04`, `TC-MON-02`, `TC-CON-04` | `analizado` | `wave1-openapi-contract.md`, `postgresql-target-model.md` |
 | **TRZ-W1-04** | `treasury` | `frm_cajamenor.btn_anular_Click` | `POST /egresos/{numero}/anular` (solo `ADMIN`, motivo obligatorio, conserva registro, sin `PUT`/`PATCH`/`DELETE`) | `TC-IMM-01..05`, `TC-SEC-01` | `analizado` | `ADR-003`, `wave1-openapi-contract.md`, `test-plan.md` |
