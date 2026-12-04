@@ -267,12 +267,15 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.changePassword(
                 1L, "ClaveActualIncorrecta2026!", "NuevaClaveValida#2026!", "127.0.0.1"))
                 .isInstanceOf(InvalidCredentialsException.class);
+        verify(securityAuditLogger).logPasswordChangeFailed(1L, "001", "invalid_current_password", "127.0.0.1");
 
         when(loginAttemptTracker.updatePasswordAndClearMustChange(eq(1L), anyString(), eq(FIXED_NOW), eq(1L)))
                 .thenReturn(0);
         assertThatThrownBy(() -> authService.changePassword(
                 1L, VALID_PASSWORD, "NuevaClaveValida#2026!", "127.0.0.1"))
                 .isInstanceOf(InvalidCredentialsException.class);
+        verify(securityAuditLogger).logPasswordChangeFailed(1L, "001", "account_inactive", "127.0.0.1");
+        verify(securityAuditLogger, never()).logPasswordChanged(anyLong(), anyString(), anyString());
     }
 
     private AuthUserAccount activeAccount(short failedAttempts, Instant lockedUntil, boolean mustChange) {

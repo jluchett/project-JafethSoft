@@ -145,6 +145,8 @@ public class AuthService {
         }
 
         if (currentPassword == null || !passwordEncoder.matches(currentPassword, account.passwordHash())) {
+            securityAuditLogger.logPasswordChangeFailed(
+                    account.id(), account.codigo(), "invalid_current_password", remoteIp);
             throw new InvalidCredentialsException("La contraseña actual es incorrecta.");
         }
 
@@ -154,6 +156,8 @@ public class AuthService {
         Instant now = clock.instant();
         int updated = loginAttemptTracker.updatePasswordAndClearMustChange(userId, newHash, now, userId);
         if (updated == 0) {
+            securityAuditLogger.logPasswordChangeFailed(
+                    account.id(), account.codigo(), "account_inactive", remoteIp);
             throw new InvalidCredentialsException();
         }
 

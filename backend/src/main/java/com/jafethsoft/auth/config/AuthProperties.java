@@ -81,6 +81,17 @@ public record AuthProperties(
     public record BruteForce(
             int maxFailedAttempts,
             int lockoutMinutes) {
+
+        public BruteForce {
+            if (maxFailedAttempts < 1 || maxFailedAttempts > Short.MAX_VALUE) {
+                throw new IllegalArgumentException(
+                        "app.auth.brute-force.max-failed-attempts debe estar entre 1 y " + Short.MAX_VALUE);
+            }
+            if (lockoutMinutes < 1) {
+                throw new IllegalArgumentException(
+                        "app.auth.brute-force.lockout-minutes debe ser >= 1");
+            }
+        }
     }
 
     public record RateLimit(

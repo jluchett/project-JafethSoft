@@ -42,8 +42,9 @@ class SecurityAuditLoggerTest {
         auditLogger.logRateLimitExceeded("10.0.0.9\r\nFORGED", 120L);
         auditLogger.logLogout(1L, "001", "127.0.0.1");
         auditLogger.logPasswordChanged(1L, "001", "127.0.0.1");
+        auditLogger.logPasswordChangeFailed(1L, "001\r\nINJ", "invalid_current_password\nX", "10.0.0.2\r\n");
 
-        assertThat(appender.list).hasSize(6);
+        assertThat(appender.list).hasSize(7);
         assertThat(appender.list.get(0).getFormattedMessage())
                 .contains("SECURITY_EVENT=LOGIN_SUCCESS")
                 .contains("codigo=001FAKE")
@@ -63,5 +64,13 @@ class SecurityAuditLoggerTest {
                 .doesNotContain("\n");
         assertThat(appender.list.get(4).getFormattedMessage()).contains("SECURITY_EVENT=LOGOUT");
         assertThat(appender.list.get(5).getFormattedMessage()).contains("SECURITY_EVENT=PASSWORD_CHANGED");
+        assertThat(appender.list.get(6).getFormattedMessage())
+                .contains("SECURITY_EVENT=PASSWORD_CHANGE_FAILED")
+                .contains("userId=1")
+                .contains("codigo=001INJ")
+                .contains("reason=invalid_current_passwordX")
+                .contains("ip=10.0.0.2")
+                .doesNotContain("\r")
+                .doesNotContain("\n");
     }
 }

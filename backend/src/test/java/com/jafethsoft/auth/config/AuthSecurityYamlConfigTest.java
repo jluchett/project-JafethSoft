@@ -1,6 +1,7 @@
 package com.jafethsoft.auth.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -103,6 +104,29 @@ class AuthSecurityYamlConfigTest {
         assertThat(testProps.getProperty("app.auth.bootstrap.enabled")).isEqualTo("false");
         assertThat(testProps.getProperty("app.auth.cookie.secure")).isEqualTo("false");
         assertThat(testProps.getProperty("server.servlet.session.cookie.secure")).isEqualTo("false");
+    }
+
+    @Test
+    void bruteForcePropertiesMustFailFastOnNonPositiveOrOutOfRangeValues() {
+        assertThat(new AuthProperties.BruteForce(1, 1).maxFailedAttempts()).isEqualTo(1);
+        assertThat(new AuthProperties.BruteForce(Short.MAX_VALUE, 15).maxFailedAttempts())
+                .isEqualTo(Short.MAX_VALUE);
+
+        assertThatThrownBy(() -> new AuthProperties.BruteForce(0, 15))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("max-failed-attempts");
+        assertThatThrownBy(() -> new AuthProperties.BruteForce(-1, 15))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("max-failed-attempts");
+        assertThatThrownBy(() -> new AuthProperties.BruteForce(Short.MAX_VALUE + 1, 15))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("max-failed-attempts");
+        assertThatThrownBy(() -> new AuthProperties.BruteForce(5, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("lockout-minutes");
+        assertThatThrownBy(() -> new AuthProperties.BruteForce(5, -5))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("lockout-minutes");
     }
 
     @ParameterizedTest

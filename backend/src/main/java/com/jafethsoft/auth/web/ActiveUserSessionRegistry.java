@@ -1,6 +1,9 @@
 package com.jafethsoft.auth.web;
 
 import jakarta.servlet.http.HttpSession;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -12,8 +15,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Registro en memoria de sesiones HTTP activas por {@code userId} para soportar
- * revocacion inmediata de sesiones previas tras cambio de contraseña (DEC-IMPL-14)
- * y limpieza automatica ante eventos del ciclo de vida del contenedor Servlet.
+ * revocacion inmediata de sesiones previas tras cambio de contraseña o desactivacion
+ * (DEC-IMPL-14, AUD-E3-02), con mutaciones atomicas por {@code userId} via
+ * {@link ConcurrentHashMap#compute} e invalidacion fuera de los lambdas atomicos.
  */
 @Component
 public class ActiveUserSessionRegistry {
@@ -31,18 +35,18 @@ public class ActiveUserSessionRegistry {
 
         Long previousUserId = userIdBySessionId.put(sessionId, userId);
         if (previousUserId != null && !previousUserId.equals(userId)) {
-            ConcurrentHashMap<String, HttpSession> previousSessions = sessionsByUserId.get(previousUserId);
-            if (previousSessions != null) {
+            sessionsByUserId.computeIfPresent(previousUserId, (uid, previousSessions) -> {
                 previousSessions.remove(sessionId);
-                if (previousSessions.isEmpty()) {
-                    sessionsByUserId.remove(previousUserId, previousSessions);
-                }
-            }
+                return previousSessions.isEmpty() ? null : previousSessions;
+            });
         }
 
-        sessionsByUserId
-                .computeIfAbsent(userId, ignored -> new ConcurrentHashMap<>())
-                .put(sessionId, session);
+        sessionsByUserId.compute(userId, (uid, userSessions) -> {
+            ConcurrentHashMap<String, HttpSession> active =
+                    userSessions != null ? userSessions : new ConcurrentHashMap<>();
+            active.put(sessionId, session);
+            return active;
+        });
     }
 
     public void onSessionIdChanged(Long userId, String oldSessionId, HttpSession session) {
@@ -60,13 +64,10 @@ public class ActiveUserSessionRegistry {
         }
         Long userId = userIdBySessionId.remove(sessionId);
         if (userId != null) {
-            ConcurrentHashMap<String, HttpSession> userSessions = sessionsByUserId.get(userId);
-            if (userSessions != null) {
+            sessionsByUserId.computeIfPresent(userId, (uid, userSessions) -> {
                 userSessions.remove(sessionId);
-                if (userSessions.isEmpty()) {
-                    sessionsByUserId.remove(userId, userSessions);
-                }
-            }
+                return userSessions.isEmpty() ? null : userSessions;
+            });
         }
         revokedSessionIds.remove(sessionId);
     }
@@ -95,35 +96,44 @@ public class ActiveUserSessionRegistry {
         return activeSessionCount(userId);
     }
 
+    int getRevokedSessionCount() {
+        return revokedSessionIds.size();
+    }
+
     private int revokeSessionsInternal(Long userId, String excludedSessionId) {
         Objects.requireNonNull(userId, "userId no puede ser nulo");
-        ConcurrentHashMap<String, HttpSession> userSessions = sessionsByUserId.get(userId);
-        if (userSessions == null || userSessions.isEmpty()) {
-            return 0;
-        }
+        List<Map.Entry<String, HttpSession>> sessionsToInvalidate = new ArrayList<>();
 
-        int revokedCount = 0;
-        for (Map.Entry<String, HttpSession> entry : userSessions.entrySet()) {
-            String sessionId = entry.getKey();
-            if (excludedSessionId != null && sessionId.equals(excludedSessionId)) {
-                continue;
+        sessionsByUserId.computeIfPresent(userId, (uid, userSessions) -> {
+            Iterator<Map.Entry<String, HttpSession>> iterator = userSessions.entrySet().iterator();
+            while (iterator.hasNext()) {
+                Map.Entry<String, HttpSession> entry = iterator.next();
+                String sessionId = entry.getKey();
+                if (excludedSessionId != null && sessionId.equals(excludedSessionId)) {
+                    continue;
+                }
+                revokedSessionIds.add(sessionId);
+                userIdBySessionId.remove(sessionId, uid);
+                sessionsToInvalidate.add(Map.entry(sessionId, entry.getValue()));
+                iterator.remove();
             }
+            return userSessions.isEmpty() ? null : userSessions;
+        });
+
+        // Invalidar sesiones fuera del lambda de compute(...) para evitar reentrancia/deadlocks
+        // con HttpSessionDestroyedEvent -> unregisterSession (AUD-E3-02).
+        for (Map.Entry<String, HttpSession> entry : sessionsToInvalidate) {
+            String sessionId = entry.getKey();
             HttpSession otherSession = entry.getValue();
-            revokedSessionIds.add(sessionId);
-            userSessions.remove(sessionId, otherSession);
-            userIdBySessionId.remove(sessionId);
             try {
                 otherSession.invalidate();
             } catch (IllegalStateException ignored) {
-                // La sesion ya estaba invalidada por el contenedor; limpiar entrada para evitar huerfanos (QA-E3-06)
+                // La sesion ya estaba invalidada por el contenedor
+            } finally {
                 revokedSessionIds.remove(sessionId);
             }
-            revokedCount++;
         }
-        if (userSessions.isEmpty()) {
-            sessionsByUserId.remove(userId, userSessions);
-        }
-        return revokedCount;
+        return sessionsToInvalidate.size();
     }
 
     @EventListener
@@ -140,14 +150,14 @@ public class ActiveUserSessionRegistry {
         }
         Long userId = userIdBySessionId.remove(oldId);
         if (userId != null) {
-            ConcurrentHashMap<String, HttpSession> userSessions = sessionsByUserId.get(userId);
-            if (userSessions != null) {
+            sessionsByUserId.computeIfPresent(userId, (uid, userSessions) -> {
                 HttpSession moved = userSessions.remove(oldId);
                 if (moved != null) {
                     userSessions.put(newId, moved);
-                    userIdBySessionId.put(newId, userId);
+                    userIdBySessionId.put(newId, uid);
                 }
-            }
+                return userSessions.isEmpty() ? null : userSessions;
+            });
         }
     }
 }

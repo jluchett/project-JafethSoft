@@ -418,6 +418,145 @@ class AuthFlowSecurityIT {
         assertThat(evilCorsPreflight.headers().firstValue(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN)).isEmpty();
     }
 
+    @Test
+    void g1ShouldRecoverCsrfAndLoginCleanlyWithObsoleteSessionsAndEnforceCsrf() throws Exception {
+        AuthUserAccount user001 = insertUser("001", "ADMIN OBSOLETE TEST", RoleCode.ADMIN, true, false);
+        AuthUserAccount user002 = insertUser("002", "VENDEDOR ACTIVO", RoleCode.SELLER, true, false);
+        AuthUserAccount user003 = insertUser("003", "CONTADOR INACTIVO 1", RoleCode.ACCOUNTANT, true, false);
+        AuthUserAccount user004 = insertUser("004", "CONTADOR INACTIVO 2", RoleCode.ACCOUNTANT, true, false);
+        insertUser("005", "ADMIN MUST CHANGE", RoleCode.ADMIN, true, true);
+
+        // 1) Sesion expirada por limite absoluto de 8h (viva en Tomcat): health=200, csrf=204 + limpia cookie, sin SecurityContext vivo
+        SessionHandle absExpired = loginFreshSession("001", INITIAL_PASSWORD);
+        String oldAbsJsid = absExpired.sessionId();
+        for (int i = 0; i < 19; i++) {
+            mutableTestClock.advance(Duration.ofMinutes(25));
+            assertThat(sendGet(absExpired.client(), "/api/v1/auth/me").statusCode()).isEqualTo(200);
+        }
+        mutableTestClock.advance(Duration.ofMinutes(6)); // T0 + 8h01m
+
+        HttpResponse<String> healthWithExpired = sendGet(absExpired.client(), "/actuator/health");
+        assertThat(healthWithExpired.statusCode()).isEqualTo(200);
+        assertThat(jsonMapper.readTree(healthWithExpired.body()).get("status").asString()).isEqualTo("UP");
+
+        HttpResponse<String> csrfAfterAbs = sendGet(absExpired.client(), "/api/v1/auth/csrf");
+        assertThat(csrfAfterAbs.statusCode()).isEqualTo(204);
+        assertThat(csrfAfterAbs.headers().allValues(HttpHeaders.SET_COOKIE))
+                .anySatisfy(c -> assertThat(c).startsWith("JSESSIONID=").contains("Max-Age=0"));
+        assertThat(absExpired.csrfToken()).isNotBlank();
+        assertThat(activeUserSessionRegistry.activeSessionCount(user001.id())).isZero();
+
+        // Reenviar JSESSIONID previo a /me debe fallar con 401 (sin SecurityContext vivo)
+        HttpResponse<String> replayAbs = HttpClient.newBuilder().build().send(
+                HttpRequest.newBuilder(URI.create(baseUrl() + "/api/v1/auth/me"))
+                        .header(HttpHeaders.COOKIE, "JSESSIONID=" + oldAbsJsid)
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(replayAbs.statusCode()).isEqualTo(401);
+
+        // Re-login limpio con el nuevo XSRF-TOKEN emitido tras recuperacion
+        String login001Body = "{\"codigo\":\"001\",\"password\":\"%s\"}".formatted(INITIAL_PASSWORD);
+        HttpResponse<String> reloginAfterCsrf = sendPostJson(
+                absExpired.client(), "/api/v1/auth/login", login001Body, absExpired.csrfToken());
+        assertThat(reloginAfterCsrf.statusCode()).isEqualTo(200);
+        assertThat(absExpired.sessionId()).isNotBlank().isNotEqualTo(oldAbsJsid);
+        assertThat(sendGet(absExpired.client(), "/api/v1/auth/me").statusCode()).isEqualTo(200);
+
+        // 2) Sesion expirada por inactividad 30m: POST /login SIN CSRF sigue bloqueado (403); CON CSRF recupera 200
+        String oldIdleJsid = absExpired.sessionId();
+        mutableTestClock.advance(Duration.ofMinutes(30).plusSeconds(1));
+
+        HttpResponse<String> loginWithoutCsrf = absExpired.client().send(
+                HttpRequest.newBuilder(URI.create(baseUrl() + "/api/v1/auth/login"))
+                        .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                        .POST(HttpRequest.BodyPublishers.ofString(login001Body))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(loginWithoutCsrf.statusCode()).isEqualTo(403);
+        assertThat(jsonMapper.readTree(loginWithoutCsrf.body()).get("type").asString())
+                .isEqualTo("https://jafethsoft.local/problems/access-denied");
+
+        HttpResponse<String> loginDirectlyAfterIdle = sendPostJson(
+                absExpired.client(), "/api/v1/auth/login", login001Body, absExpired.csrfToken());
+        assertThat(loginDirectlyAfterIdle.statusCode()).isEqualTo(200);
+        assertThat(absExpired.sessionId()).isNotBlank().isNotEqualTo(oldIdleJsid);
+        assertThat(sendGet(absExpired.client(), "/api/v1/auth/me").statusCode()).isEqualTo(200);
+        verifyLogoutInvalidatesSession(absExpired);
+
+        // 3) Usuario desactivado (activo=false): health=200, csrf=204 revocando todas sus sesiones
+        SessionHandle inactiveS1 = loginFreshSession("001", INITIAL_PASSWORD);
+        SessionHandle inactiveS2 = loginFreshSession("001", INITIAL_PASSWORD);
+        assertThat(activeUserSessionRegistry.activeSessionCount(user001.id())).isEqualTo(2);
+        jdbcTemplate.update("UPDATE usuarios SET activo = FALSE WHERE codigo = ?", "001");
+
+        assertThat(sendGet(inactiveS1.client(), "/actuator/health").statusCode()).isEqualTo(200);
+        HttpResponse<String> csrfOnInactive = sendGet(inactiveS1.client(), "/api/v1/auth/csrf");
+        assertThat(csrfOnInactive.statusCode()).isEqualTo(204);
+        assertThat(csrfOnInactive.headers().allValues(HttpHeaders.SET_COOKIE))
+                .anySatisfy(c -> assertThat(c).startsWith("JSESSIONID=").contains("Max-Age=0"));
+        assertThat(activeUserSessionRegistry.activeSessionCount(user001.id())).isZero();
+        assertThat(sendGet(inactiveS2.client(), "/api/v1/auth/me").statusCode()).isEqualTo(401);
+
+        // 4) POST /login con sesion de usuario inactivo intentando entrar como el mismo inactivo -> 401 sin sesion viva
+        SessionHandle inactiveSelf = loginFreshSession("003", INITIAL_PASSWORD);
+        jdbcTemplate.update("UPDATE usuarios SET activo = FALSE WHERE codigo = ?", "003");
+        String login003Body = "{\"codigo\":\"003\",\"password\":\"%s\"}".formatted(INITIAL_PASSWORD);
+        HttpResponse<String> reloginInactiveSelf = sendPostJson(
+                inactiveSelf.client(), "/api/v1/auth/login", login003Body, inactiveSelf.csrfToken());
+        assertThat(reloginInactiveSelf.statusCode()).isEqualTo(401);
+        assertThat(reloginInactiveSelf.headers().allValues(HttpHeaders.SET_COOKIE))
+                .anySatisfy(c -> assertThat(c).startsWith("JSESSIONID=").contains("Max-Age=0"));
+        assertThat(activeUserSessionRegistry.activeSessionCount(user003.id())).isZero();
+        assertThat(sendGet(inactiveSelf.client(), "/api/v1/auth/me").statusCode()).isEqualTo(401);
+
+        // 5) POST /login con sesion de usuario inactivo cambiando a otro usuario activo (002) -> 200 OK
+        SessionHandle inactiveSwitch = loginFreshSession("004", INITIAL_PASSWORD);
+        jdbcTemplate.update("UPDATE usuarios SET activo = FALSE WHERE codigo = ?", "004");
+        String login002Body = "{\"codigo\":\"002\",\"password\":\"%s\"}".formatted(INITIAL_PASSWORD);
+        HttpResponse<String> switchToActive = sendPostJson(
+                inactiveSwitch.client(), "/api/v1/auth/login", login002Body, inactiveSwitch.csrfToken());
+        assertThat(switchToActive.statusCode()).isEqualTo(200);
+        assertThat(jsonMapper.readTree(switchToActive.body()).get("codigo").asString()).isEqualTo("002");
+        assertThat(activeUserSessionRegistry.activeSessionCount(user004.id())).isZero();
+        assertThat(activeUserSessionRegistry.activeSessionCount(user002.id())).isEqualTo(1);
+        HttpResponse<String> meAfterSwitch = sendGet(inactiveSwitch.client(), "/api/v1/auth/me");
+        assertThat(meAfterSwitch.statusCode()).isEqualTo(200);
+        assertThat(jsonMapper.readTree(meAfterSwitch.body()).get("codigo").asString()).isEqualTo("002");
+        verifyLogoutInvalidatesSession(inactiveSwitch);
+
+        // 6) Usuario con must_change_password=true bloqueado en recursos operativos pero habilitado para POST /login
+        SessionHandle mustChangeSession = loginFreshSession("005", INITIAL_PASSWORD);
+        HttpResponse<String> blockedProbe = sendGet(mustChangeSession.client(), "/api/v1/_test/rbac/consulta");
+        assertThat(blockedProbe.statusCode()).isEqualTo(403);
+        assertThat(jsonMapper.readTree(blockedProbe.body()).get("type").asString())
+                .isEqualTo("https://jafethsoft.local/problems/password-change-required");
+
+        HttpResponse<String> reloginFromMustChange = sendPostJson(
+                mustChangeSession.client(), "/api/v1/auth/login", login002Body, mustChangeSession.csrfToken());
+        assertThat(reloginFromMustChange.statusCode()).isEqualTo(200);
+        assertThat(jsonMapper.readTree(reloginFromMustChange.body()).get("codigo").asString()).isEqualTo("002");
+        assertThat(sendGet(mustChangeSession.client(), "/api/v1/_test/rbac/consulta").statusCode()).isEqualTo(200);
+        verifyLogoutInvalidatesSession(mustChangeSession);
+    }
+
+    @Test
+    void g2ShouldHideCsrfTokenParameterInOpenApiSpec() throws Exception {
+        HttpClient rawClient = HttpClient.newBuilder().build();
+        HttpResponse<String> openApiResp = sendGet(rawClient, "/v3/api-docs");
+        assertThat(openApiResp.statusCode()).isEqualTo(200);
+
+        JsonNode csrfGetOp = jsonMapper.readTree(openApiResp.body())
+                .path("paths")
+                .path("/api/v1/auth/csrf")
+                .path("get");
+        assertThat(csrfGetOp.isMissingNode()).isFalse();
+        JsonNode parameters = csrfGetOp.path("parameters");
+        assertThat(parameters.isMissingNode() || parameters.isEmpty())
+                .as("GET /api/v1/auth/csrf no debe exponer CsrfToken como parametro en OpenAPI (AUD-E3-03)")
+                .isTrue();
+    }
+
     private void verifyLogoutInvalidatesSession(SessionHandle handle) throws Exception {
         String jsidBeforeLogout = handle.sessionId();
         HttpResponse<String> logoutResp = sendPostEmpty(

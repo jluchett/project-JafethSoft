@@ -64,6 +64,15 @@ public class SecurityAuditLogger {
                 sanitize(remoteIp));
     }
 
+    public void logPasswordChangeFailed(Long userId, String codigo, String reason, String remoteIp) {
+        log.warn(
+                "SECURITY_EVENT=PASSWORD_CHANGE_FAILED userId={} codigo={} reason={} ip={}",
+                userId,
+                sanitize(codigo),
+                sanitize(reason),
+                sanitize(remoteIp));
+    }
+
     static String sanitize(String raw) {
         if (raw == null || raw.isBlank()) {
             return "-";

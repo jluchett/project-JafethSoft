@@ -36,6 +36,13 @@ public class MustChangePasswordGuardFilter extends OncePerRequestFilter {
 
     public static final String PASSWORD_CHANGE_REQUIRED_SLUG = "password-change-required";
 
+    private static final RequestMatcher HEALTH_MATCHER =
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/actuator/health");
+
+    private static final RequestMatcher PUBLIC_AUTH_RECOVERY_MATCHER = new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/auth/csrf"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/auth/login"));
+
     private static final RequestMatcher API_V1_MATCHER =
             PathPatternRequestMatcher.withDefaults().matcher("/api/v1/**");
 
@@ -43,7 +50,8 @@ public class MustChangePasswordGuardFilter extends OncePerRequestFilter {
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/auth/me"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/auth/logout"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/auth/change-password"),
-            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/auth/csrf"));
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/auth/csrf"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/auth/login"));
 
     private final UserAccountPort userAccountPort;
     private final HttpSessionManager httpSessionManager;
@@ -70,6 +78,11 @@ public class MustChangePasswordGuardFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
 
+        if (HEALTH_MATCHER.matches(request)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
         if (authentication != null
@@ -80,6 +93,10 @@ public class MustChangePasswordGuardFilter extends OncePerRequestFilter {
             if (statusOpt.isEmpty() || !statusOpt.get().activo()) {
                 httpSessionManager.invalidateSessionAndExpireCookie(request, response);
                 activeUserSessionRegistry.revokeAllSessions(principal.getId());
+                if (PUBLIC_AUTH_RECOVERY_MATCHER.matches(request)) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
                 problemDetailResponseWriter.write(
                         request,
                         response,

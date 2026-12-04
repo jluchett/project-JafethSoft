@@ -9,6 +9,7 @@ import com.jafethsoft.auth.web.dto.ChangePasswordRequest;
 import com.jafethsoft.auth.web.dto.LoginRequest;
 import com.jafethsoft.shared.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -50,7 +51,7 @@ public class AuthController {
             summary = "Inicializar token CSRF SPA",
             description = "Fuerza la materialización del DeferredCsrfToken y emite la cookie XSRF-TOKEN.")
     @ApiResponse(responseCode = "204", description = "Cookie XSRF-TOKEN emitida correctamente")
-    public ResponseEntity<Void> csrf(CsrfToken csrfToken) {
+    public ResponseEntity<Void> csrf(@Parameter(hidden = true) CsrfToken csrfToken) {
         if (csrfToken != null) {
             csrfToken.getToken();
         }
