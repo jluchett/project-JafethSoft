@@ -42,7 +42,7 @@
 ### 3.2 Autenticación, Sesión y RBAC (`TS-AUTH`)
 - **TS-AUTH-01:** Login exitoso para `01 Administrador`, `02 Contador`, `03 Vendedor`; `/api/v1/auth/me` devuelve identidad y rol exacto (sin hash de contraseña).
 - **TS-AUTH-02 (No enumeración):** Login con usuario inexistente y login con usuario válido + clave incorrecta devuelven idéntico código HTTP (`401`) y mensaje genérico.
-- **TS-AUTH-03 (Fuerza bruta):** Superar el límite configurado de intentos fallidos activa bloqueo temporal (`423`/`429` según contrato) y registra evento de seguridad.
+- **TS-AUTH-03 (Fuerza bruta y rate limit IP):** Superar `5` intentos fallidos consecutivos activa bloqueo temporal por cuenta (`15 min`) manteniendo respuesta uniforme `401` sin enumeración (sin `423`); superar `20 req / 15 min` por IP activa `429 Too Many Requests` + `Retry-After` y registra evento de seguridad (`ACCOUNT_LOCKED` / `RATE_LIMIT_EXCEEDED`).
 - **TS-AUTH-04 (Logout):** Tras `POST /api/v1/auth/logout`, llamadas subsecuentes a `/me` o `/egresos` con la sesión previa retornan `401`.
 - **TS-AUTH-05 (Secretos):** Verificar que no existen contraseñas en texto plano ni en Git, ni en logs, ni en respuestas API, y que el hash cumple `BCrypt` (cost >= 12) o `Argon2id`.
 
