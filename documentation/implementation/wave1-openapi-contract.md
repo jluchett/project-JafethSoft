@@ -1,8 +1,8 @@
 # Contrato API REST — Ola 1 (Piloto): Autenticación y Caja Menor
 
 **Responsable:** Arquitecto Principal (`migration-architect`)  
-**Fecha:** 2026-12-04 *(sincronizado en cierre de Etapa `E3` — `DEC-IMPL-14`, `DEC-IMPL-15`, `DEC-IMPL-16`)*
-**Estado:** **CONTRATO APROBADO (GATE `E0` + ETAPA `E3` `auth` IMPLEMENTADA Y APROBADA POR QA `GO` §13 — `ADR-010: Opción A` Sesión HTTP + Cookie `HttpOnly; Secure; SameSite=Lax` + CSRF SPA; `treasury`/`reporting` pendientes de `E4`/`E5`)**
+**Fecha:** 2026-12-09 *(sincronizado al cerrar Gate `E4.4` — `DEC-IMPL-17`, `treasury` `E4.1`–`E4.4` verificada end-to-end y aprobada por QA `GO` §17 sobre commit `6023c93`; `E3` integrada en `main` `37fedb6`)*
+**Estado:** **CONTRATO APROBADO (GATE `E0` + `auth` INTEGRADA EN `main` `37fedb6`; `treasury` `E4.1`–`E4.4` COMPLETADA Y APROBADA POR QA `GO` §17 EN `feat/wave1-e4-backend-treasury` [`322/322` OK], PENDIENTE COMMIT `E4.4` Y MERGE A `main`; `reporting` PENDIENTE DE `E5`)**
 **Prefijo base:** `/api/v1`  
 **Formato de datos:** `application/json` (UTF-8), fechas ISO-8601 con offset `America/Bogota` (ej. `2026-11-27T14:35:10-05:00`), PDFs en `application/pdf`, errores en `application/problem+json` (RFC 7807 / RFC 9457).
 
@@ -127,8 +127,8 @@ Todos los errores `4xx` y `5xx` devuelven un objeto `ProblemDetail` sin stack tr
   ```
 
 ### 4.2 `POST /api/v1/egresos`
-- **Acceso:** `ADMIN`, `SELLER` (`ACCOUNTANT` recibe `403 Forbidden`).
-- **Comportamiento:** Valida `nombre`, `concepto` y `valor >= 1000.00`, calcula `letras` con `NumberToWordsService`, adquiere consecutivo definitivo con `SELECT ... FOR UPDATE` dentro de la misma transacción, inserta en `caja_menor` con `estado = 'ACTIVO'` y auditoría `created_by`/`created_at`.
+- **Acceso:** `ADMIN`, `SELLER` (`ACCOUNTANT` recibe `403 Forbidden`; requiere cabecera CSRF `X-XSRF-TOKEN`).
+- **Comportamiento (`DEC-IMPL-17`):** Valida `nombre` y `concepto` (`@NotBlank`, máx. `255` caracteres tras `trim()`, sin caracteres de control ISO), valida `valor >= 1000.00`, máximo `2` decimales (`scale <= 2`, sin truncamiento silencioso) y tope superior `<= 999999999999.00` (compatible con `NUMERIC(14,2)` y `NumberToWordsService`), calcula `letras` con `NumberToWordsService`, adquiere consecutivo definitivo con `SELECT ... FOR UPDATE` dentro de la misma transacción, inserta en `caja_menor` con `estado = 'ACTIVO'` y auditoría `created_by`/`created_at`.
 - **Request:**
   ```json
   {
@@ -139,7 +139,7 @@ Todos los errores `4xx` y `5xx` devuelven un objeto `ProblemDetail` sin stack tr
   }
   ```
   *(Nota: `numeroProvisionalMostrado` es opcional y solo informativo; el backend SIEMPRE ignora cualquier número enviado como definitivo y asigna atómicamente desde `control_consecutivos`.)*
-- **Response `201 Created`** (`Location: /api/v1/egresos/1002`):
+- **Response `201 Created`** (`Location: /api/v1/egresos/1002`, `Cache-Control: no-store`):
   ```json
   {
     "id": 15,
@@ -148,6 +148,7 @@ Todos los errores `4xx` y `5xx` devuelven un objeto `ProblemDetail` sin stack tr
     "nombre": "PAPELERIA CENTRAL S.A.S.",
     "valor": 45000.00,
     "valorVisual": 45000,
+    "valorFormateado": "$ 45.000",
     "concepto": "COMPRA DE RESMAS DE PAPEL Y MARCADORES",
     "letras": "CUARENTA Y CINCO MIL PESOS M/L",
     "fecha": "2026-11-27T14:40:00-05:00",
@@ -164,18 +165,19 @@ Todos los errores `4xx` y `5xx` devuelven un objeto `ProblemDetail` sin stack tr
 
 ### 4.3 `GET /api/v1/egresos`
 - **Acceso:** `ADMIN`, `ACCOUNTANT`, `SELLER`.
-- **Query params (todos opcionales):**
-  - `numero` (`Long`, búsqueda exacta)
-  - `nombre` (`String`, búsqueda parcial insensible a mayúsculas, parametrizada)
+- **Query params (todos opcionales, `DEC-IMPL-17`):**
+  - `numero` (`Long > 0`, búsqueda exacta; `<= 0` → `400`)
+  - `nombre` (`String`, búsqueda parcial `ILIKE` escapando comodines `%`, `_` y `\`, parametrizada)
   - `estado` (`ACTIVO` | `ANULADO`)
-  - `fechaDesde` (`YYYY-MM-DD`, zona `America/Bogota`)
-  - `fechaHasta` (`YYYY-MM-DD`, zona `America/Bogota`)
-  - `page` (`int`, default `0`), `size` (`int`, default `20`, máximo `100`), `sort` (whitelist segura: `numero,desc`, `fecha,desc`, `valor,desc`)
-- **Response `200 OK`:** Página estándar con `content`, `page`, `size`, `totalElements`, `totalPages`, `totalValorActivoVisual` (resumen informativo de registros activos en el filtro).
+  - `fechaDesde` (`YYYY-MM-DD`, zona `America/Bogota`, límite inferior inclusivo `00:00:00-05:00`)
+  - `fechaHasta` (`YYYY-MM-DD`, zona `America/Bogota`, límite superior exclusivo `(fechaHasta + 1 día) 00:00:00-05:00`; si `fechaDesde > fechaHasta` → `400`)
+  - `page` (`int`, default `0`, mínimo `0`), `size` (`int`, default `20`, rango `1..100`), `sort` (whitelist estricta: `numero,desc` [default], `numero,asc`, `fecha,desc`, `fecha,asc`, `valor,desc`, `valor,asc` con desempate determinista `numero DESC`; cualquier otro valor → `400`)
+- **Response `200 OK`:** Página estándar con `content`, `page`, `size`, `totalElements`, `totalPages`, `totalValorActivoVisual` (redondeo `HALF_UP` del `SUM(valor)` exacto de los registros `ACTIVO` que cumplen el filtro) y `totalValorActivoFormateado` (ej. `"$ 45.000"`).
 
 ### 4.4 `GET /api/v1/egresos/{numero}`
 - **Acceso:** `ADMIN`, `ACCOUNTANT`, `SELLER`.
-- **Response `200 OK`:** DTO completo del egreso. Si `estado == "ANULADO"`, `anulacion` contiene obligatoriamente:
+- **Validación:** `{numero}` debe ser `Long > 0` (`<= 0` → `400`; inexistente → `404`).
+- **Response `200 OK`:** DTO completo del egreso (incluyendo `valor`, `valorVisual`, `valorFormateado`, `creadoPor` y `anulacion`). Si `estado == "ANULADO"`, `anulacion` contiene obligatoriamente:
   ```json
   "anulacion": {
     "anuladoPor": {
@@ -189,16 +191,16 @@ Todos los errores `4xx` y `5xx` devuelven un objeto `ProblemDetail` sin stack tr
   ```
 
 ### 4.5 `POST /api/v1/egresos/{numero}/anular`
-- **Acceso:** **Exclusivamente `ADMIN`** (`ACCOUNTANT` y `SELLER` reciben `403 Forbidden`).
+- **Acceso:** **Exclusivamente `ADMIN`** (`ACCOUNTANT` y `SELLER` reciben `403 Forbidden`; requiere cabecera CSRF `X-XSRF-TOKEN`).
 - **Request:**
   ```json
   {
     "motivo": "Error en el nombre del beneficiario registrado"
   }
   ```
-  - Validación: `@NotBlank`, longitud mínima `5` caracteres (ajustable), máxima `500`.
-- **Comportamiento:** Bloquea el egreso con `FOR UPDATE`, valida `estado == 'ACTIVO'` (si ya está `ANULADO` retorna `409 Conflict`), conserva intactos todos los datos originales, cambia `estado = 'ANULADO'` y registra `anulado_por`, `anulado_en` (`America/Bogota`) y `motivo_anulacion`.
-- **Response `200 OK`:** DTO completo actualizado del egreso con el bloque `anulacion` poblado.
+  - Validación (`DEC-IMPL-17`): `@NotBlank`, longitud tras `trim()` entre `5` y `500` caracteres, sin caracteres de control ISO.
+- **Comportamiento:** Bloquea el egreso con `SET LOCAL lock_timeout = '5s'` + `SELECT ... FOR UPDATE`, retorna `404` si no existe, valida `estado == 'ACTIVO'` (si ya está `ANULADO` retorna `409 Conflict`, tanto secuencial como concurrentemente), conserva intactos los 9 campos originales, cambia `estado = 'ANULADO'` y registra `anulado_por`, `anulado_en` (`America/Bogota`, `>= created_at`) y `motivo_anulacion`.
+- **Response `200 OK`:** DTO completo actualizado del egreso con el bloque `anulacion` poblado (`Cache-Control: no-store`).
 
 ---
 

@@ -31,13 +31,16 @@ import com.jafethsoft.shared.web.GlobalExceptionHandler;
 import com.jafethsoft.shared.web.ProblemDetailFactory;
 import jakarta.servlet.http.Cookie;
 import java.net.URI;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -77,10 +80,11 @@ import org.springframework.web.bind.annotation.RestController;
         SecurityAuditLogger.class,
         LoginRateLimitService.class,
         CorrelationIdFilter.class,
-        TimeConfig.class
+        AuthControllerWebMvcTest.FixedClockTestConfig.class
 })
 class AuthControllerWebMvcTest {
 
+    private static final Instant FIXED_NOW = Instant.parse("2026-12-04T15:00:00Z");
     private static final RoleInfo ADMIN_ROLE = new RoleInfo(1L, "01", "ADMINISTRADOR", "ROLE_ADMIN");
     private static final RoleInfo SELLER_ROLE = new RoleInfo(3L, "03", "VENDEDOR", "ROLE_SELLER");
 
@@ -254,6 +258,7 @@ class AuthControllerWebMvcTest {
         MockHttpSession session = new MockHttpSession();
         Instant initialCreatedAt = Instant.parse("2026-12-04T13:00:00Z");
         session.setAttribute(HttpSessionManager.SESSION_CREATED_AT_ATTR, initialCreatedAt);
+        session.setAttribute(HttpSessionManager.SESSION_LAST_ACCESSED_AT_ATTR, Instant.parse("2026-12-04T14:55:00Z"));
         String originalSessionId = session.getId();
 
         // /me permitido incluso con mustChangePassword=true
@@ -430,6 +435,15 @@ class AuthControllerWebMvcTest {
                 .reduce((first, second) -> second)
                 .orElseThrow(() -> new AssertionError("No se encontro cookie XSRF-TOKEN en la respuesta"));
         return new Cookie("XSRF-TOKEN", tokenValue);
+    }
+
+    @TestConfiguration
+    static class FixedClockTestConfig {
+
+        @Bean
+        Clock fixedClock() {
+            return Clock.fixed(FIXED_NOW, TimeConfig.BOGOTA_ZONE);
+        }
     }
 
     @RestController
