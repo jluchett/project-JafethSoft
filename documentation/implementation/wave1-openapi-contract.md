@@ -1,8 +1,8 @@
 # Contrato API REST — Ola 1 (Piloto): Autenticación y Caja Menor
 
 **Responsable:** Arquitecto Principal (`migration-architect`)  
-**Fecha:** 2026-12-07 *(sincronizado al iniciar Etapa `E4` — `DEC-IMPL-17`; `E3` integrada en `main` `37fedb6`)*
-**Estado:** **CONTRATO APROBADO (GATE `E0` + ETAPA `E3` `auth` INTEGRADA EN `main` `37fedb6`; ETAPA `E4` `treasury` EN EJECUCIÓN SUPERVISADA SEGÚN `DEC-IMPL-17`; `reporting` PENDIENTE DE `E5`)**
+**Fecha:** 2026-12-07 *(sincronizado al cerrar Subtarea `E4.2` — `DEC-IMPL-17`, `EgresoController` implementado y aprobado por QA `GO` §15; `E3` integrada en `main` `37fedb6`)*
+**Estado:** **CONTRATO APROBADO (GATE `E0` + `auth` INTEGRADA EN `main` `37fedb6`; `treasury` `E4.1`–`E4.2` IMPLEMENTADA Y APROBADA POR QA `GO` §15 EN `feat/wave1-e4-backend-treasury`, PENDIENTE `E4.3`–`E4.4`; `reporting` PENDIENTE DE `E5`)**
 **Prefijo base:** `/api/v1`  
 **Formato de datos:** `application/json` (UTF-8), fechas ISO-8601 con offset `America/Bogota` (ej. `2026-11-27T14:35:10-05:00`), PDFs en `application/pdf`, errores en `application/problem+json` (RFC 7807 / RFC 9457).
 

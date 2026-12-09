@@ -22,9 +22,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Reglas de arquitectura modular (TC-NTW-04, ADR-001, java-springboot SKILL).
- * Valida fronteras estrictas entre modulos, aislamiento de capas y prohibicion de
- * exponer entidades JPA en contratos REST o usar inyeccion por campo.
+ * Reglas de arquitectura modular (TC-NTW-04, ADR-001, AUD-E3-05, DEC-IMPL-17, java-springboot SKILL).
+ * Valida fronteras estrictas entre modulos, aislamiento de capas (sin {@code allowEmptyShould(true)})
+ * y prohibicion de exponer entidades JPA en contratos REST o usar inyeccion por campo.
  */
 @AnalyzeClasses(packages = "com.jafethsoft", importOptions = ImportOption.DoNotIncludeTests.class)
 class ModularArchitectureTest {
@@ -37,8 +37,7 @@ class ModularArchitectureTest {
                             "com.jafethsoft.auth..",
                             "com.jafethsoft.treasury..",
                             "com.jafethsoft.reporting..")
-                    .because("El modulo shared no puede depender de auth, treasury ni reporting (ADR-001).")
-                    .allowEmptyShould(true);
+                    .because("El modulo shared no puede depender de auth, treasury ni reporting (ADR-001).");
 
     @ArchTest
     static final ArchRule domainLayerShouldNotDependOnSpringOrJpa =
@@ -47,16 +46,48 @@ class ModularArchitectureTest {
                     .should().dependOnClassesThat().resideInAnyPackage(
                             "org.springframework..",
                             "jakarta.persistence..")
-                    .because("La capa domain debe permanecer libre de dependencias de Spring y Jakarta Persistence (ADR-001).")
-                    .allowEmptyShould(true);
+                    .because("La capa domain debe permanecer libre de dependencias de Spring y Jakarta Persistence (ADR-001).");
+
+    @ArchTest
+    static final ArchRule applicationLayerShouldNotDependOnWebOrInfrastructure =
+            noClasses()
+                    .that().resideInAPackage("..application..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "..web..",
+                            "..infrastructure..")
+                    .because("La capa application no puede depender de web ni de infrastructure (ADR-001, AUD-E3-05).");
 
     @ArchTest
     static final ArchRule webLayerShouldNotDependOnInfrastructureLayer =
             noClasses()
                     .that().resideInAPackage("..web..")
                     .should().dependOnClassesThat().resideInAPackage("..infrastructure..")
-                    .because("La capa web no puede acoplarse directamente a infraestructura/persistencia.")
-                    .allowEmptyShould(true);
+                    .because("La capa web no puede acoplarse directamente a infraestructura/persistencia.");
+
+    @ArchTest
+    static final ArchRule authShouldNotDependOnTreasuryOrReporting =
+            noClasses()
+                    .that().resideInAPackage("com.jafethsoft.auth..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.jafethsoft.treasury..",
+                            "com.jafethsoft.reporting..")
+                    .because("El modulo auth no puede depender de treasury ni reporting (ADR-001, AUD-E3-05).");
+
+    @ArchTest
+    static final ArchRule treasuryShouldNotDependOnAuthInfrastructureOrWeb =
+            noClasses()
+                    .that().resideInAPackage("com.jafethsoft.treasury..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.jafethsoft.auth.infrastructure..",
+                            "com.jafethsoft.auth.web..")
+                    .because("El modulo treasury no puede acoplarse a auth.infrastructure ni auth.web (DEC-IMPL-17, AUD-E3-05).");
+
+    @ArchTest
+    static final ArchRule treasuryDomainShouldNotDependOnAuth =
+            noClasses()
+                    .that().resideInAPackage("com.jafethsoft.treasury.domain..")
+                    .should().dependOnClassesThat().resideInAPackage("com.jafethsoft.auth..")
+                    .because("El dominio puro de treasury no puede depender del modulo auth (ADR-001, AUD-E3-05).");
 
     @ArchTest
     static final ArchRule restControllersShouldNotExposeJpaEntities =
@@ -64,23 +95,20 @@ class ModularArchitectureTest {
                     .that().areDeclaredInClassesThat().areAnnotatedWith(RestController.class)
                     .and().arePublic()
                     .should(notExposeJpaEntitiesInPublicSignature())
-                    .because("Los controladores REST deben usar DTOs record y nunca entidades @Entity.")
-                    .allowEmptyShould(true);
+                    .because("Los controladores REST deben usar DTOs record y nunca entidades @Entity.");
 
     @ArchTest
     static final ArchRule noFieldInjectionWithAutowired =
             fields()
                     .should().notBeAnnotatedWith(Autowired.class)
-                    .because("Se exige inyeccion de dependencias por constructor; prohibido @Autowired en atributos.")
-                    .allowEmptyShould(true);
+                    .because("Se exige inyeccion de dependencias por constructor; prohibido @Autowired en atributos.");
 
     @ArchTest
     static final ArchRule noCyclesBetweenSiblingPackages =
             slices()
                     .matching("com.jafethsoft.(*)..")
                     .should().beFreeOfCycles()
-                    .because("Los modulos hermanos de com.jafethsoft deben permanecer libres de ciclos.")
-                    .allowEmptyShould(true);
+                    .because("Los modulos hermanos de com.jafethsoft deben permanecer libres de ciclos.");
 
     private static ArchCondition<JavaMethod> notExposeJpaEntitiesInPublicSignature() {
         return new ArchCondition<>("not use @Entity types in parameters or return type") {
