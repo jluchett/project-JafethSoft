@@ -994,3 +994,34 @@
 
 - **Dictamen (`qa-security`):** **`GO — SUBTAREA E5.1 APROBADA`** (`0` Críticos, `0` Altos, `0` Medios, `3/3` Bajos remediados y verificados con `15/15` OK).
 - **Observaciones trazadas para `E5.2`/`E5.3`:** Probar payloads con caracteres de marcado (`<b>...</b>`) confirmando `markup="none"`, logo corrupto validando `onErrorType="Blank"`, y verificación de los 8 `.ttf` en classpath; evaluar en `E5.3` ajuste visual del alto de la caja de valor COP cuando `beneficiarioNombre` crezca a múltiples líneas.
+
+---
+
+## 19. Auditoría Independiente QA y Seguridad — Subtarea `E5.2` (`ReciboEgresoPdfService`, `configuracion_empresa` y Endpoint PDF)
+
+**Fecha:** 2026-12-09  
+**Rama:** `feat/wave1-e5-backend-reporting` (sobre commit `84f995f` de `E5.1`)  
+**Alcance auditado:** `reporting.domain.*` (`6`), `reporting.application.ReciboEgresoPdfService`, `reporting.infrastructure.persistence.JdbcCompanyConfigRepository`, `reporting.infrastructure.jasper.{JasperTemplateRegistry,WatermarkImageFactory,JasperReciboEgresoRenderer}`, `reporting.web.{ReciboEgresoPdfController,ReportingExceptionHandler}`, `auth.config.SecurityConfig` (`DEC-IMPL-18`), `ModularArchitectureTest` (`13` reglas), `ReciboEgresoPdfServiceTest`, `JasperReciboEgresoRendererTest`, `ReciboEgresoPdfControllerWebMvcTest`, `CompanyConfigPersistenceIT`.
+
+### 19.1 Matriz de Verificación
+
+| # | Criterio | Estado | Evidencia |
+|---|---|---|---|
+| 1 | **Pureza de `reporting.domain` y ArchUnit** | **CUMPLE** | 6/6 tipos de `reporting.domain` 100 % Java puro (0 Spring, JPA, JasperReports, `auth`, `treasury`), copia defensiva en `PdfDocumentResult`; `ModularArchitectureTest` **`13/13` OK** (`0` `.allowEmptyShould(true)`, `0` ciclos). |
+| 2 | **RBAC 3 roles y `must_change_password`** | **CUMPLE** | `@PreAuthorize("hasAnyRole('ADMIN','ACCOUNTANT','SELLER')")` en `ReciboEgresoPdfController`; cubierto por `MustChangePasswordGuardFilter` (`403 password-change-required`); anónimo `401`; verificado en `ReciboEgresoPdfControllerWebMvcTest` (`4/4`). |
+| 3 | **Cabeceras `DEC-IMPL-18` sin debilitar `DENY`** | **CUMPLE** | `PathPatternRequestMatcher` (`GET /api/v1/egresos/{numero}/pdf`) + `DelegatingRequestMatcherHeaderWriter` emite `X-Frame-Options: SAMEORIGIN` y `CSP: default-src 'none'; frame-ancestors 'self'` exclusivamente en el endpoint PDF, preservando `X-Frame-Options: DENY` vía `NegatedRequestMatcher` en el resto de la API. |
+| 4 | **Anti-Path-Traversal, `<queryString>`, `filename` y `markup="none"`** | **CUMPLE** | `logoPath` restringido a `classpath:reports/assets/<archivo>` (`^[a-zA-Z0-9._-]+\\.(png|jpg|jpeg)$`, sin `..`); `JasperTemplateRegistry` prohíbe `<queryString>`; `filename` construido desde `Long > 0` de dominio; `16/16` `textField` con `markup="none"`. |
+| 5 | **RFC 9457 sin fuga interna** | **CUMPLE** | `ReportingExceptionHandler` (`@Order(HIGHEST_PRECEDENCE)`) responde `500 application/problem+json` con `correlationId`, `Cache-Control: no-store` y cero detalles de `JRException`/stack trace. |
+| 6 | **Integridad funcional y regresión** | **CUMPLE** | Sin `@Transactional` durante renderizado PDF, `MoneyFormatter` (`HALF_UP`), `America/Bogota` bajo JVM en `UTC`, compilación única *fail-fast*, marca de agua PNG con `Liberation Sans Bold` embebida solo en `ANULADO`; `mvn clean verify` **`340/340` OK** (`297` Surefire + `43` Failsafe en PG `16.3`, `57.552 s`), `0` nuevas deps Maven, `0` migraciones BD, SHA-256 `jafeth.mdb` intacto. |
+
+### 19.2 Hallazgos de `E5.2` (Todos Remediados Inmediatamente)
+
+| ID | Severidad | Hallazgo | Estado |
+|---|---|---|---|
+| `QA-E5.2-01` | Baja | `WatermarkImageFactory` usaba `toUpperCase()` con locale por defecto y devolvía referencia directa al `byte[]` cacheado en `getWatermarkBytes`. | **CERRADO** (`Locale.ROOT` y copia defensiva `Arrays.copyOf` aplicados y verificados). |
+| `QA-E5.2-02` | Baja | `openSafeClasspathLogo` admitía nombres sin restricción explícita de extensión de imagen. | **CERRADO** (patrón endurecido a `^[a-zA-Z0-9._-]+\\.(png|jpg|jpeg)$` case-insensitive + rechazo `..`). |
+
+### 19.3 Dictamen Formal Independiente — Subtarea `E5.2`
+
+- **Dictamen (`qa-security`):** **`GO — SUBTAREA E5.2 APROBADA`** (`0` Críticos, `0` Altos, `0` Medios; `2/2` Bajos de endurecimiento remediados y verificados).
+- **Notas trazadas para `E5.3`:** Suite E2E `ReciboEgresoPdfIT` sobre Tomcat 11 + PG `16.3` + PDFBox (3 roles, `activo=false`, `must_change_password`, CWE-436 `%XX`, `SAMEORIGIN`+`CSP` vs `DENY` en `/egresos` y `/me`, `ACTIVO` vs `ANULADO` con redondeo `HALF_UP` y textos largos, concurrencia multi-hilo, inspección visual y auditoría fresca de licencias `THIRD-PARTY.txt`). Nota para `E6`: evaluar exponer `Content-Disposition` en CORS solo si el frontend hiciera `fetch` cross-origin (en proxy *same-origin* no se requiere).

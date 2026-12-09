@@ -2,7 +2,7 @@
 
 **Coordinador:** Arquitecto Principal (`migration-architect`)  
 **Última actualización:** 2026-12-09  
-**Estado global de la Ola 1:** **ETAPAS `E0`–`E4` COMPLETADAS, APROBADAS E INTEGRADAS EN `main` (`1da8bdb`); ETAPA `E5` (`reporting`) EN CURSO EN RAMA `feat/wave1-e5-backend-reporting` — SUBTAREA `E5.1` COMPLETADA Y APROBADA POR QA (`GO` §18, `15/15` OK, `0` HALLAZGOS ABIERTOS; PENDIENTE AUTORIZACIÓN EXPRESA PARA COMMIT `E5.1` E INICIO DE `E5.2`); ETAPAS `E6`–`E8` NO INICIADAS**
+**Estado global de la Ola 1:** **ETAPAS `E0`–`E4` COMPLETADAS, APROBADAS E INTEGRADAS EN `main` (`1da8bdb`); ETAPA `E5` (`reporting`) EN CURSO EN RAMA `feat/wave1-e5-backend-reporting` — `E5.1` (`84f995f`) Y `E5.2` COMPLETADAS Y APROBADAS POR QA (`GO` §18–§19, `340/340` OK EN PG `16.3`, `0` HALLAZGOS ABIERTOS; PENDIENTE AUTORIZACIÓN EXPRESA PARA COMMIT `E5.2` E INICIO DE `E5.3`); ETAPAS `E6`–`E8` NO INICIADAS**
 
 ---
 
@@ -16,7 +16,7 @@
 | **E2** | Esqueleto Backend Modular + Módulo `shared` | `backend-java`, `qa-security`, `migration-architect` | **Completada y Aprobada (`GO`)** | 100% | Integrada en `main` (`785118f`); rama `feat/wave1-e2-backend-shared` (`bbf8e60` `E2.1`, `3efcd7d` `E2.2`, `0acbd30` `E2.3`, `dff667d` `E2.4`): `131/131` Surefire + `9/9` Failsafe = `140/140` OK en PG `16.3`, `0` AGPL, `0` secretos, legado intacto, dictamen `GO` (`security-findings.md` §9) |
 | **E3** | Módulo `auth` (Login, Sesión, Fuerza Bruta, RBAC) | `backend-java`, `database-specialist`, `qa-security`, `migration-architect` | **Completada y Aprobada (`GO`)** | 100% | Integrada en `main` (`37fedb6`); rama `feat/wave1-e3-backend-auth`: `E3.1` (`33dc704`, `906abe3`), `E3.2` (`3c7ac2c`, `4008730`), `E3.3` (`cdf0bd1`, `b21208e`) y `E3.4` (`96c3bde`, `4ec8443`): `210/210` Surefire + `29/29` Failsafe = `239/239` OK en Tomcat `11.0.27` + PG `16.3`, `187` deps `0` AGPL, dictamen `GO` (`security-findings.md` §13) |
 | **E4** | Módulo `treasury` (Backend Caja Menor / Egresos) | `migration-architect`, `database-specialist`, `backend-java`, `qa-security` | **Completada y Aprobada (`GO` §17)** | 100% | Integrada en `main` (`1da8bdb`); rama `feat/wave1-e4-backend-treasury` (`9978342` `E4.1`, `525e9ae` `E4.2`, `6023c93` `E4.3`, `1dca3f5` `E4.4`): `322/322` OK en Tomcat `11.0.27` + PG `16.3`, `187` deps `0` AGPL, dictamen QA `GO` (`security-findings.md` §17) |
-| **E5** | Módulo `reporting` (`recibo_egreso.jrxml` + PDF) | `reports-specialist`, `backend-java`, `qa-security` | **En curso (`E5.1` aprobada QA `GO` §18)** | 33% | Rama `feat/wave1-e5-backend-reporting` desde `main` (`1da8bdb`): `E5.1` completada (`recibo_egreso.jrxml` JRXML 7.1.1 + Font Extensions oficiales Liberation Sans / Narrow + `ReciboEgresoTemplateTest` `3/3` + ArchUnit `10/10` + `StackCompatibilitySmokeTest` `2/2` = `15/15` OK; dictamen QA `GO` §18); pendiente autorización para commit `E5.1` e inicio de `E5.2` |
+| **E5** | Módulo `reporting` (`recibo_egreso.jrxml` + PDF) | `reports-specialist`, `backend-java`, `qa-security` | **En curso (`E5.1` `84f995f` y `E5.2` aprobadas QA `GO` §18–§19)** | 67% | Rama `feat/wave1-e5-backend-reporting` desde `main` (`1da8bdb`): `E5.1` (`84f995f`) y `E5.2` (`ReciboEgresoPdfService`, `configuracion_empresa`, caché JRXML, marca diagonal `ANULADO`, `GET /api/v1/egresos/{numero}/pdf`, cabeceras `DEC-IMPL-18`, `340/340` OK en PG `16.3`, `13/13` ArchUnit, dictamen QA `GO` §19); pendiente autorización para commit `E5.2` e inicio de `E5.3` |
 | **E6** | Frontend Plataforma Base, Sistema Visual y Auth | `frontend-uiux`, `qa-security` | **Pendiente (no iniciada)** | 0% | `E3` ya integrada en `main` (`37fedb6`); pendiente autorización expresa del propietario |
 | **E7** | Frontend Caja Menor / Egresos | `frontend-uiux`, `qa-security` | **Pendiente** | 0% | Bloqueada por `E4`, `E5` y `E6` |
 | **E8** | Verificación Integral QA/Seguridad y Cierre Ola 1 | `qa-security`, `devops`, `reports-specialist`, `migration-architect` | **Pendiente** | 0% | Bloqueada por `E5` y `E7` |
@@ -378,7 +378,30 @@
 - **Auditoría independiente `qa-security` (`security-findings.md` §18):**
   - **Dictamen:** **`GO — SUBTAREA E5.1 APROBADA`** (`0` Críticos, `0` Altos, `0` Medios; `3/3` hallazgos Bajos `QA-E5.1-01..03` remediados y revalidados).
 - **Resultado:** **Subtarea `E5.1` Completada, Aprobada por QA (`GO` §18) y consolidada en `feat/wave1-e5-backend-reporting` — Pendiente autorización expresa del propietario para iniciar `E5.2`.**
-- **Commit asociado (`E5.1`):** `feat(reporting): agregar plantilla recibo_egreso.jrxml y Font Extensions Liberation - E5.1` (hash registrado al consolidar `E5.2`).
+- **Commit asociado (`E5.1`):** `84f995f` (`feat(reporting): agregar plantilla recibo_egreso.jrxml y Font Extensions Liberation - E5.1`).
+
+### Tarea `E5.2` — Servicio `ReciboEgresoPdfService`, Lectura `configuracion_empresa`, Caché JRXML, Marca de Agua `ANULADO` y Endpoint `GET /api/v1/egresos/{numero}/pdf` (Rama `feat/wave1-e5-backend-reporting`)
+- **Identificador:** `E5.2`
+- **Objetivo:** Implementar el módulo `com.jafethsoft.reporting` completo (dominio puro, lectura de `configuracion_empresa`, compilación/caché única de `recibo_egreso.jrxml`, generador de marca de agua diagonal `ANULADO`, servicio `ReciboEgresoPdfService`, controlador REST `GET /api/v1/egresos/{numero}/pdf`, cabeceras `DEC-IMPL-18` en `SecurityConfig`, ampliación de ArchUnit y pruebas unitarias/WebMvc/integración).
+- **Agentes responsables:** `backend-java` / `migration-architect` (implementación, pruebas y `module-reporting.md`), `qa-security` (auditoría independiente §19 `GO`).
+- **Archivos creados (`18`):**
+  - Dominio puro (`6`): `reporting/domain/{CompanyEmisorConfig,CompanyConfigPort,ReciboEgresoReportData,PdfDocumentResult,ReciboEgresoRendererPort,ReportGenerationException}.java`.
+  - Infraestructura (`4`): `reporting/infrastructure/persistence/JdbcCompanyConfigRepository.java`, `reporting/infrastructure/jasper/{JasperTemplateRegistry,WatermarkImageFactory,JasperReciboEgresoRenderer}.java`.
+  - Aplicación (`1`): `reporting/application/ReciboEgresoPdfService.java`.
+  - Web (`2`): `reporting/web/{ReciboEgresoPdfController,ReportingExceptionHandler}.java`.
+  - Pruebas (`4`): `ReciboEgresoPdfServiceTest.java`, `JasperReciboEgresoRendererTest.java`, `ReciboEgresoPdfControllerWebMvcTest.java`, `CompanyConfigPersistenceIT.java`.
+  - Documentación (`1`): `documentation/implementation/module-reporting.md`.
+- **Archivos modificados (`5`):**
+  - `backend/src/main/java/com/jafethsoft/auth/config/SecurityConfig.java` (cabeceras `DEC-IMPL-18` exclusivas para `GET /api/v1/egresos/{numero}/pdf`), `backend/src/main/java/com/jafethsoft/reporting/package-info.java`, `backend/src/test/java/com/jafethsoft/architecture/ModularArchitectureTest.java` (`13` reglas).
+  - Documentación (`2`): `documentation/qa/security-findings.md` (§19), `documentation/implementation/progress.md`.
+- **Pruebas y verificaciones ejecutadas (`2026-12-09`, Oracle JDK `21.0.6`, UTF-8, PostgreSQL `16.3` `jafethsoft_test`):**
+  - `mvn clean verify` completo: **`BUILD SUCCESS` (`57.552 s`)** — **`297/297` Surefire** + **`43/43` Failsafe** = **`340/340` OK** (`0` fallos, `0` errores, `0` omitidos).
+  - Revalidación post-remediación `QA-E5.2-01`/`QA-E5.2-02`: `JasperReciboEgresoRendererTest` (`3/3`) + `ModularArchitectureTest` (`13/13`) = **`16/16` OK**.
+  - Integridad de alcance y legado: `0` nuevas deps Maven, `0` migraciones BD, `0` cambios en `legacy-vbnet/`, `treasury`, `shared`, `frontend/`; SHA-256 `legacy-vbnet/jafeth.mdb` intacto.
+- **Auditoría independiente `qa-security` (`security-findings.md` §19):**
+  - **Dictamen:** **`GO — SUBTAREA E5.2 APROBADA`** (`0` Críticos, `0` Altos, `0` Medios; `2/2` Bajos `QA-E5.2-01..02` remediados y verificados).
+- **Resultado:** **Subtarea `E5.2` Completada, Aprobada por QA (`GO` §19) y consolidada en `feat/wave1-e5-backend-reporting` — Pendiente autorización expresa del propietario para iniciar `E5.3`.**
+- **Commit asociado (`E5.2`):** `feat(reporting): implementar ReciboEgresoPdfService, configuracion_empresa y endpoint PDF - E5.2` (hash registrado al cerrar `E5.3`).
 
 ---
 
@@ -390,5 +413,5 @@
 | **TRZ-W1-02** | `shared` | `consecutivo` (`MAX(VAL)+1`), `simbolos()`, formato Windows | `ConsecutiveService` (`SELECT FOR UPDATE`), `MoneyFormatter` (`HALF_UP`), `NumberToWordsService`, `America/Bogota`, `ProblemDetail` | `TC-CON-01..03`, `TC-MON-01/03`, `TC-NTW-01..04` | `aprobado` | `bbf8e60` (`E2.1`), `3efcd7d` (`E2.2`), `0acbd30` (`E2.3`) + cierre `E2.4`: `140/140` OK en PG `16.3`, `0` AGPL, `module-shared.md`, dictamen `GO` (`security-findings.md` §9) + sign-off formal propietario (`2026-12-03`) |
 | **TRZ-W1-03** | `treasury` | `frm_cajamenor.btn_grabar_Click`, `cajamenor` | Provisional, `POST /egresos` (`>= $1.000`, atómico, `ADMIN`/`SELLER`), listado filtrable y detalle (3 roles) | `TC-DB-01..06`, `TC-RBAC-01..04`, `TC-MON-02`, `TC-CON-04`, `TC-SEC-02/03/07/08` | `aprobado` | `DEC-IMPL-17`, `module-treasury.md`, `regression-matrix.md`, `E4.1` (`9978342`) + `E4.2` (`525e9ae`) + `E4.3` (`6023c93`) + Gate `E4.4`: `322/322` OK en Tomcat `11.0.27` + PG `16.3`, `187` deps `0` AGPL, dictamen QA **`GO`** (`security-findings.md` §17; pendiente commit `E4.4` y merge a `main`) |
 | **TRZ-W1-04** | `treasury` | `frm_cajamenor.btn_anular_Click` | `POST /egresos/{numero}/anular` (solo `ADMIN`, motivo obligatorio, conserva registro, sin `PUT`/`PATCH`/`DELETE`) | `TC-IMM-01..05`, `TC-SEC-01` | `aprobado` | `ADR-003`, `DEC-IMPL-17`, `module-treasury.md`, `regression-matrix.md`, `E4.1` (`9978342`) + `E4.2` (`525e9ae`) + `E4.3` (`6023c93`) + Gate `E4.4`: `8` hilos concurrentes `1` `200`/`7` `409`, `9/9` columnas intactas, dictamen QA **`GO`** (`security-findings.md` §17; pendiente commit `E4.4` y merge a `main`) |
-| **TRZ-W1-05** | `reporting` | `rpt_egreso.rpt`, `frm_rpt_egreso` | `reports/templates/recibo_egreso.jrxml` (JR 7.1.1 + OpenPDF 3.x + Liberation Sans/Narrow) + `GET /egresos/{numero}/pdf` | `TC-PDF-01..05` | `en progreso (E5.1 GO)` | `DEC-IMPL-18`, `report-mapping.md`, `ReciboEgresoTemplateTest` (`3/3`), dictamen QA `GO` §18 (`E5.2`–`E5.3` pendientes) |
+| **TRZ-W1-05** | `reporting` | `rpt_egreso.rpt`, `frm_rpt_egreso` | `reports/templates/recibo_egreso.jrxml` (JR 7.1.1 + OpenPDF 3.x + Liberation Sans/Narrow) + `ReciboEgresoPdfService` + `GET /egresos/{numero}/pdf` | `TC-PDF-01..05` | `en progreso (E5.2 GO)` | `DEC-IMPL-18`, `report-mapping.md`, `module-reporting.md`, `340/340` OK en PG `16.3`, dictamen QA `GO` §18–§19 (`E5.3` pendiente) |
 | **TRZ-W1-06** | `frontend` | `frm_esc`, `frm_controlacceso`, `frm_cajamenor` | React 19 + Vite + TS + Bootstrap 5, Login/Change-Password, menú por rol, listado, registro, detalle inmutable, anulación Admin, visor PDF | `TC-UI-01..05`, `TC-SEC-04/05` | `analizado` | `implementation-plan.md`, `test-plan.md` |
