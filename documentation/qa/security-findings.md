@@ -964,3 +964,33 @@
 - **Dictamen Formal Consolidado (`qa-security` — Subtarea `E4.4`):** **`GO — ETAPA E4 APROBADA PARA CIERRE FORMAL`**.
 - **Alcance certificado:** Todos los criterios del Gate `E4 → E5/E7` (`test-plan.md` §5.2) han sido verificados con evidencia objetiva y reproducible sobre commit `6023c93` (`322/322` OK en Tomcat `11.0.27` + PostgreSQL `16.3`, `10/10` ArchUnit, `187` dependencias `0` AGPL, `0` secretos, SHA-256 `legacy-vbnet/jafeth.mdb` intacto, `0` hallazgos Críticos/Altos/Medios abiertos).
 - **Estado de autorización:** Listo para consolidar el commit documental final de `E4.4` en `feat/wave1-e4-backend-treasury` (sincronizando los `9` documentos de cierre: `security-findings.md` §17, `regression-matrix.md`, `test-plan.md`, `module-treasury.md`, `progress.md`, `implementation-plan.md`, `testing-strategy.md`, `wave1-openapi-contract.md` y `target-architecture.md`) y presentar al propietario para autorización expresa del `merge --no-ff` de `E4` a `main` y habilitación posterior de **`E5` (`reporting` / `recibo_egreso.jrxml`)** y **`E6`/`E7` (`frontend`)**.
+
+---
+
+## 18. Auditoría Independiente QA y Seguridad — Subtarea `E5.1` (`recibo_egreso.jrxml` y Font Extensions)
+
+**Fecha:** 2026-12-09  
+**Rama:** `feat/wave1-e5-backend-reporting` (creada desde `main` `1da8bdb`)  
+**Alcance auditado:** `reports/templates/recibo_egreso.jrxml`, `reports/fonts/jasperreports_extension.properties`, `reports/fonts/fonts.xml`, `reports/fonts/liberation/*.ttf`, `reports/fonts/LICENSE-*.txt`, `reports/fonts/COPYING-GPL2.txt`, `backend/pom.xml` (`<resources>`), `backend/src/test/java/com/jafethsoft/reporting/ReciboEgresoTemplateTest.java`.
+
+### 18.1 Matriz de Verificación
+
+| # | Criterio | Estado | Evidencia |
+|---|---|---|---|
+| 1 | **Seguridad y desacoplamiento JRXML** | **CUMPLE** | 0 `<queryString>` SQL (`compiledTemplate.getQuery() == null`); 0 datos del emisor hardcodeados (`P_EMISOR_*` + `P_MOSTRAR_DATOS_EMISOR`); 18/18 `textField` con `markup="none"` y `blankWhenNull="true"`; 4/4 campos largos con `textAdjust="StretchHeight"`; 2/2 imágenes con `onErrorType="Blank"` y `usingCache="true"` en `<background>`. |
+| 2 | **Integridad antifraude en anulados** | **CUMPLE** | `<background>` (`P_MARCA_AGUA_IMAGE`), Sub-banda 1 (`DOCUMENTO ANULADO`) y Sub-banda 6 (`INFORMACIÓN DE ANULACIÓN`: `Usuario`, `Fecha`, `Hora`, `Motivo`) controlados por `Boolean.TRUE.equals($F{anulado})`, ocupando `0 pt` en `ACTIVO`. |
+| 3 | **Font Extensions y licencias (`0` AGPL)** | **CUMPLE** | `jasperreports_extension.properties` en raíz de classpath + `fonts/fonts.xml` con `Liberation Sans` v2.1.5 (**SIL OFL 1.1**) y `Liberation Sans Narrow` v1.07.6 (**GPL-2.0 con Red Hat Font Exception §1(a)** que exime documentos PDF incrustados; **0 AGPL**). `Identity-H` + `pdfEmbedded="true"` verificados con PDFBox (`100 %` fuentes `LiberationSans*` embebidas, `0` `Helvetica`). |
+| 4 | **Higiene, alcance y legado** | **CUMPLE** | `backend/pom.xml` añade únicamente `<resources>` de fuente única (`0` dependencias Maven nuevas); `0` secretos; `legacy-vbnet/jafeth.mdb` SHA-256 intacto (`3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`); `ReciboEgresoTemplateTest` (`3/3`), `ModularArchitectureTest` (`10/10`) y `StackCompatibilitySmokeTest` (`2/2`) = **`15/15` OK** (`8.485 s`). |
+
+### 18.2 Hallazgos de `E5.1` (Todos Remediados Inmediatamente)
+
+| ID | Severidad | Hallazgo | Estado |
+|---|---|---|---|
+| `QA-E5.1-01` | Baja | `<element kind="image">` en `<background>` consumía `InputStream` sin `usingCache="true"`, riesgoso si un recibo anulado superara 1 página. | **CERRADO** (`usingCache="true"` añadido en `recibo_egreso.jrxml:35`). |
+| `QA-E5.1-02` | Baja | El test `ACTIVO` enviaba `watermarkStream = null` y el test `ANULADO` no asertaba `getNumberOfPages()`. | **CERRADO** (`ReciboEgresoTemplateTest` ahora pasa `watermarkStream` no nulo en `ACTIVO` verificando supresión estricta `countImages == 0`, y aserta `getNumberOfPages() == 1` en `ANULADO`). |
+| `QA-E5.1-03` | Baja | Dirección/ciudad de prueba en `ReciboEgresoTemplateTest` coincidían con texto legacy en lugar de placeholders sintéticos. | **CERRADO** (reemplazados por `CALLE DEMO 123` y `CIUDAD DEMO`). |
+
+### 18.3 Dictamen Formal Independiente — Subtarea `E5.1`
+
+- **Dictamen (`qa-security`):** **`GO — SUBTAREA E5.1 APROBADA`** (`0` Críticos, `0` Altos, `0` Medios, `3/3` Bajos remediados y verificados con `15/15` OK).
+- **Observaciones trazadas para `E5.2`/`E5.3`:** Probar payloads con caracteres de marcado (`<b>...</b>`) confirmando `markup="none"`, logo corrupto validando `onErrorType="Blank"`, y verificación de los 8 `.ttf` en classpath; evaluar en `E5.3` ajuste visual del alto de la caja de valor COP cuando `beneficiarioNombre` crezca a múltiples líneas.

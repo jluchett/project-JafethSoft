@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport name="recibo_egreso" language="java" pageWidth="612" pageHeight="792" columnWidth="556" leftMargin="28" rightMargin="28" topMargin="24" bottomMargin="24" whenNoDataType="AllSectionsNoDetail">
+    <parameter name="P_EMISOR_NOMBRE" class="java.lang.String"/>
+    <parameter name="P_EMISOR_NIT" class="java.lang.String"/>
+    <parameter name="P_EMISOR_REGIMEN" class="java.lang.String"/>
+    <parameter name="P_EMISOR_DIRECCION" class="java.lang.String"/>
+    <parameter name="P_EMISOR_CIUDAD" class="java.lang.String"/>
+    <parameter name="P_EMISOR_TELEFONOS" class="java.lang.String"/>
+    <parameter name="P_EMISOR_EMAIL" class="java.lang.String"/>
+    <parameter name="P_MOSTRAR_DATOS_EMISOR" class="java.lang.Boolean">
+        <defaultValueExpression><![CDATA[Boolean.TRUE]]></defaultValueExpression>
+    </parameter>
+    <parameter name="P_LOGO_IMAGE" class="java.io.InputStream"/>
+    <parameter name="P_MARCA_AGUA_IMAGE" class="java.io.InputStream"/>
+    <parameter name="P_FECHA_IMPRESION" class="java.lang.String"/>
+
+    <field name="numero" class="java.lang.Long"/>
+    <field name="numeroFormateado" class="java.lang.String"/>
+    <field name="fechaFormateada" class="java.lang.String"/>
+    <field name="beneficiarioNombre" class="java.lang.String"/>
+    <field name="valor" class="java.math.BigDecimal"/>
+    <field name="valorFormateado" class="java.lang.String"/>
+    <field name="concepto" class="java.lang.String"/>
+    <field name="valorEnLetras" class="java.lang.String"/>
+    <field name="estado" class="java.lang.String"/>
+    <field name="anulado" class="java.lang.Boolean"/>
+    <field name="creadoPorUsuario" class="java.lang.String"/>
+    <field name="fechaCreacionFormateada" class="java.lang.String"/>
+    <field name="anuladoPorUsuario" class="java.lang.String"/>
+    <field name="fechaAnulacion" class="java.lang.String"/>
+    <field name="horaAnulacion" class="java.lang.String"/>
+    <field name="motivoAnulacion" class="java.lang.String"/>
+
+    <background height="744" splitType="Stretch">
+        <element kind="image" x="58" y="150" width="440" height="440" scaleImage="RetainShape" hImageAlign="Center" vImageAlign="Middle" usingCache="true" onErrorType="Blank">
+            <printWhenExpression><![CDATA[Boolean.TRUE.equals($F{anulado})]]></printWhenExpression>
+            <expression><![CDATA[$P{P_MARCA_AGUA_IMAGE}]]></expression>
+        </element>
+    </background>
+
+    <detail>
+        <!-- Sub-banda 1: Aviso superior DOCUMENTO ANULADO (solo cuando anulado == true; 0 pt en ACTIVO) -->
+        <band height="32" splitType="Prevent">
+            <printWhenExpression><![CDATA[Boolean.TRUE.equals($F{anulado})]]></printWhenExpression>
+            <element kind="staticText" x="0" y="0" width="556" height="26" mode="Opaque" forecolor="#FFFFFF" backcolor="#B91C1C" fontName="Liberation Sans" fontSize="12.0" bold="true" hTextAlign="Center" vTextAlign="Middle">
+                <text><![CDATA[DOCUMENTO ANULADO]]></text>
+                <box>
+                    <pen lineWidth="1.5" lineColor="#7F1D1D"/>
+                </box>
+            </element>
+        </band>
+
+        <!-- Sub-banda 2: Cabecera del recibo (Logo + Emisor opcional + RECIBO DE CAJA / NO. / FECHA) -->
+        <band height="98" splitType="Prevent">
+            <element kind="frame" x="0" y="0" width="556" height="92">
+                <element kind="image" x="0" y="2" width="110" height="72" scaleImage="RetainShape" hImageAlign="Left" vImageAlign="Middle" onErrorType="Blank">
+                    <expression><![CDATA[$P{P_LOGO_IMAGE}]]></expression>
+                </element>
+
+                <element kind="frame" x="116" y="2" width="244" height="84">
+                    <printWhenExpression><![CDATA[Boolean.TRUE.equals($P{P_MOSTRAR_DATOS_EMISOR})]]></printWhenExpression>
+                    <element kind="textField" x="0" y="0" width="244" height="16" forecolor="#111827" fontName="Liberation Sans" fontSize="10.0" bold="true" markup="none" blankWhenNull="true">
+                        <expression><![CDATA[$P{P_EMISOR_NOMBRE}]]></expression>
+                    </element>
+                    <element kind="textField" x="0" y="16" width="244" height="13" forecolor="#374151" fontName="Liberation Sans" fontSize="8.5" markup="none" blankWhenNull="true">
+                        <expression><![CDATA[$P{P_EMISOR_NIT} != null && !$P{P_EMISOR_NIT}.isBlank() ? "NIT: " + $P{P_EMISOR_NIT} : null]]></expression>
+                    </element>
+                    <element kind="textField" x="0" y="29" width="244" height="13" forecolor="#374151" fontName="Liberation Sans" fontSize="8.0" markup="none" blankWhenNull="true">
+                        <expression><![CDATA[$P{P_EMISOR_REGIMEN}]]></expression>
+                    </element>
+                    <element kind="textField" x="0" y="42" width="244" height="13" forecolor="#374151" fontName="Liberation Sans" fontSize="8.0" markup="none" blankWhenNull="true">
+                        <expression><![CDATA[($P{P_EMISOR_DIRECCION} != null ? $P{P_EMISOR_DIRECCION} : "") + ($P{P_EMISOR_CIUDAD} != null && !$P{P_EMISOR_CIUDAD}.isBlank() ? (($P{P_EMISOR_DIRECCION} != null && !$P{P_EMISOR_DIRECCION}.isBlank() ? " - " : "") + $P{P_EMISOR_CIUDAD}) : "")]]></expression>
+                    </element>
+                    <element kind="textField" x="0" y="55" width="244" height="13" forecolor="#374151" fontName="Liberation Sans" fontSize="8.0" markup="none" blankWhenNull="true">
+                        <expression><![CDATA[$P{P_EMISOR_TELEFONOS} != null && !$P{P_EMISOR_TELEFONOS}.isBlank() ? "Tel: " + $P{P_EMISOR_TELEFONOS} : null]]></expression>
+                    </element>
+                    <element kind="textField" x="0" y="68" width="244" height="13" forecolor="#374151" fontName="Liberation Sans" fontSize="8.0" markup="none" blankWhenNull="true">
+                        <expression><![CDATA[$P{P_EMISOR_EMAIL}]]></expression>
+                    </element>
+                </element>
+
+                <element kind="frame" x="366" y="2" width="190" height="84">
+                    <element kind="staticText" x="0" y="0" width="190" height="20" forecolor="#111827" fontName="Liberation Sans" fontSize="12.0" bold="true" hTextAlign="Right" vTextAlign="Middle">
+                        <text><![CDATA[RECIBO DE CAJA]]></text>
+                    </element>
+
+                    <element kind="frame" x="0" y="24" width="190" height="28" mode="Opaque" backcolor="#F9FAFB">
+                        <element kind="staticText" x="6" y="0" width="34" height="28" forecolor="#111827" fontName="Liberation Sans" fontSize="12.0" bold="true" hTextAlign="Left" vTextAlign="Middle">
+                            <text><![CDATA[NO.]]></text>
+                        </element>
+                        <element kind="textField" x="42" y="0" width="142" height="28" forecolor="#C62828" fontName="Liberation Sans" fontSize="14.0" bold="true" hTextAlign="Right" vTextAlign="Middle" markup="none" blankWhenNull="true">
+                            <expression><![CDATA[$F{numeroFormateado}]]></expression>
+                        </element>
+                        <box>
+                            <pen lineWidth="1.0" lineColor="#9CA3AF"/>
+                        </box>
+                    </element>
+
+                    <element kind="staticText" x="0" y="58" width="48" height="22" forecolor="#111827" fontName="Liberation Sans" fontSize="10.0" bold="true" hTextAlign="Left" vTextAlign="Middle">
+                        <text><![CDATA[FECHA:]]></text>
+                    </element>
+                    <element kind="textField" x="50" y="58" width="140" height="22" forecolor="#111827" fontName="Liberation Sans" fontSize="10.0" hTextAlign="Right" vTextAlign="Middle" markup="none" blankWhenNull="true">
+                        <expression><![CDATA[$F{fechaFormateada}]]></expression>
+                    </element>
+                </element>
+
+                <box>
+                    <bottomPen lineWidth="1.0" lineColor="#D1D5DB"/>
+                </box>
+            </element>
+        </band>
+
+        <!-- Sub-banda 3: PAGADO A + Caja sombreada con Valor COP -->
+        <band height="44" splitType="Prevent">
+            <element kind="frame" x="0" y="0" width="356" height="38">
+                <element kind="staticText" x="6" y="3" width="344" height="13" forecolor="#374151" fontName="Liberation Sans Narrow" fontSize="10.0" bold="true" hTextAlign="Left" vTextAlign="Middle">
+                    <text><![CDATA[PAGADO A:]]></text>
+                </element>
+                <element kind="textField" x="6" y="17" width="344" height="18" forecolor="#111827" fontName="Liberation Sans Narrow" fontSize="11.0" markup="none" blankWhenNull="true" textAdjust="StretchHeight">
+                    <expression><![CDATA[$F{beneficiarioNombre}]]></expression>
+                </element>
+                <box>
+                    <pen lineWidth="0.75" lineColor="#D1D5DB"/>
+                </box>
+            </element>
+
+            <element kind="frame" x="364" y="0" width="192" height="38" mode="Opaque" backcolor="#E5E7EB">
+                <element kind="textField" x="6" y="4" width="180" height="30" forecolor="#111827" fontName="Liberation Sans" fontSize="14.0" bold="true" hTextAlign="Right" vTextAlign="Middle" markup="none" blankWhenNull="true">
+                    <expression><![CDATA[$F{valorFormateado}]]></expression>
+                </element>
+                <box>
+                    <pen lineWidth="1.0" lineColor="#9CA3AF"/>
+                </box>
+            </element>
+        </band>
+
+        <!-- Sub-banda 4: POR CONCEPTO DE + VALOR EN LETRAS (con StretchHeight y Float) -->
+        <band height="94" splitType="Stretch">
+            <element kind="frame" x="0" y="0" width="556" height="42">
+                <element kind="staticText" x="6" y="4" width="544" height="13" forecolor="#374151" fontName="Liberation Sans Narrow" fontSize="10.0" bold="true" hTextAlign="Left" vTextAlign="Middle">
+                    <text><![CDATA[POR CONCEPTO DE:]]></text>
+                </element>
+                <element kind="textField" x="6" y="18" width="544" height="20" forecolor="#111827" fontName="Liberation Sans" fontSize="10.0" markup="none" blankWhenNull="true" textAdjust="StretchHeight">
+                    <expression><![CDATA[$F{concepto}]]></expression>
+                </element>
+                <box>
+                    <pen lineWidth="0.75" lineColor="#D1D5DB"/>
+                </box>
+            </element>
+
+            <element kind="frame" x="0" y="48" width="556" height="40" positionType="Float">
+                <element kind="staticText" x="6" y="4" width="544" height="13" forecolor="#374151" fontName="Liberation Sans Narrow" fontSize="10.0" bold="true" hTextAlign="Left" vTextAlign="Middle">
+                    <text><![CDATA[VALOR EN LETRAS:]]></text>
+                </element>
+                <element kind="textField" x="6" y="18" width="544" height="18" forecolor="#111827" fontName="Liberation Sans" fontSize="10.0" markup="none" blankWhenNull="true" textAdjust="StretchHeight">
+                    <expression><![CDATA[$F{valorEnLetras}]]></expression>
+                </element>
+                <box>
+                    <pen lineWidth="0.75" lineColor="#D1D5DB"/>
+                </box>
+            </element>
+        </band>
+
+        <!-- Sub-banda 5: Bloque de Firmas -->
+        <band height="86" splitType="Prevent">
+            <element kind="frame" x="0" y="0" width="260" height="80">
+                <element kind="line" x="10" y="42" width="230" height="1" forecolor="#1F2937">
+                    <pen lineWidth="0.75" lineColor="#1F2937"/>
+                </element>
+                <element kind="staticText" x="10" y="46" width="230" height="15" forecolor="#111827" fontName="Liberation Sans Narrow" fontSize="10.0" bold="true" hTextAlign="Center" vTextAlign="Middle">
+                    <text><![CDATA[APROBADO]]></text>
+                </element>
+            </element>
+
+            <element kind="frame" x="296" y="0" width="260" height="80">
+                <element kind="line" x="10" y="42" width="240" height="1" forecolor="#1F2937">
+                    <pen lineWidth="0.75" lineColor="#1F2937"/>
+                </element>
+                <element kind="staticText" x="10" y="46" width="240" height="15" forecolor="#111827" fontName="Liberation Sans Narrow" fontSize="10.0" bold="true" hTextAlign="Left" vTextAlign="Middle">
+                    <text><![CDATA[FIRMA DEL BENEFICIARIO:]]></text>
+                </element>
+                <element kind="staticText" x="10" y="63" width="60" height="14" forecolor="#374151" fontName="Liberation Sans Narrow" fontSize="9.0" bold="true" hTextAlign="Left" vTextAlign="Middle">
+                    <text><![CDATA[C.C. / NIT.]]></text>
+                </element>
+                <element kind="line" x="72" y="75" width="178" height="1" forecolor="#6B7280">
+                    <pen lineWidth="0.5" lineColor="#6B7280"/>
+                </element>
+            </element>
+        </band>
+
+        <!-- Sub-banda 6: Bloque de Auditoría de Anulación (solo cuando anulado == true) -->
+        <band height="76" splitType="Prevent">
+            <printWhenExpression><![CDATA[Boolean.TRUE.equals($F{anulado})]]></printWhenExpression>
+            <element kind="frame" x="0" y="4" width="556" height="68" mode="Opaque" backcolor="#FEF2F2">
+                <element kind="staticText" x="8" y="5" width="540" height="14" forecolor="#991B1B" fontName="Liberation Sans" fontSize="9.0" bold="true" hTextAlign="Left" vTextAlign="Middle">
+                    <text><![CDATA[INFORMACIÓN DE ANULACIÓN]]></text>
+                </element>
+
+                <element kind="staticText" x="8" y="22" width="44" height="14" forecolor="#7F1D1D" fontName="Liberation Sans" fontSize="9.0" bold="true" hTextAlign="Left" vTextAlign="Middle">
+                    <text><![CDATA[Usuario:]]></text>
+                </element>
+                <element kind="textField" x="54" y="22" width="210" height="14" forecolor="#111827" fontName="Liberation Sans" fontSize="9.0" vTextAlign="Middle" markup="none" blankWhenNull="true">
+                    <expression><![CDATA[$F{anuladoPorUsuario}]]></expression>
+                </element>
+
+                <element kind="staticText" x="272" y="22" width="36" height="14" forecolor="#7F1D1D" fontName="Liberation Sans" fontSize="9.0" bold="true" hTextAlign="Left" vTextAlign="Middle">
+                    <text><![CDATA[Fecha:]]></text>
+                </element>
+                <element kind="textField" x="310" y="22" width="96" height="14" forecolor="#111827" fontName="Liberation Sans" fontSize="9.0" vTextAlign="Middle" markup="none" blankWhenNull="true">
+                    <expression><![CDATA[$F{fechaAnulacion}]]></expression>
+                </element>
+
+                <element kind="staticText" x="414" y="22" width="32" height="14" forecolor="#7F1D1D" fontName="Liberation Sans" fontSize="9.0" bold="true" hTextAlign="Left" vTextAlign="Middle">
+                    <text><![CDATA[Hora:]]></text>
+                </element>
+                <element kind="textField" x="448" y="22" width="100" height="14" forecolor="#111827" fontName="Liberation Sans" fontSize="9.0" vTextAlign="Middle" markup="none" blankWhenNull="true">
+                    <expression><![CDATA[$F{horaAnulacion}]]></expression>
+                </element>
+
+                <element kind="staticText" x="8" y="40" width="44" height="14" forecolor="#7F1D1D" fontName="Liberation Sans" fontSize="9.0" bold="true" positionType="Float" hTextAlign="Left" vTextAlign="Top">
+                    <text><![CDATA[Motivo:]]></text>
+                </element>
+                <element kind="textField" x="54" y="40" width="494" height="22" forecolor="#111827" fontName="Liberation Sans" fontSize="9.0" positionType="Float" markup="none" blankWhenNull="true" textAdjust="StretchHeight">
+                    <expression><![CDATA[$F{motivoAnulacion}]]></expression>
+                </element>
+
+                <box>
+                    <pen lineWidth="1.0" lineColor="#B91C1C"/>
+                </box>
+            </element>
+        </band>
+    </detail>
+
+    <pageFooter height="18" splitType="Prevent">
+        <element kind="line" x="0" y="0" width="556" height="1" forecolor="#D1D5DB">
+            <pen lineWidth="0.5" lineColor="#D1D5DB"/>
+        </element>
+        <element kind="textField" x="0" y="3" width="350" height="13" forecolor="#6B7280" fontName="Liberation Sans" fontSize="7.5" hTextAlign="Left" vTextAlign="Middle" markup="none" blankWhenNull="true">
+            <expression><![CDATA[($F{creadoPorUsuario} != null && !$F{creadoPorUsuario}.isBlank() ? "Registrado por: " + $F{creadoPorUsuario} : "") + ($F{fechaCreacionFormateada} != null && !$F{fechaCreacionFormateada}.isBlank() ? " (" + $F{fechaCreacionFormateada} + ")" : "")]]></expression>
+        </element>
+        <element kind="textField" x="356" y="3" width="200" height="13" forecolor="#6B7280" fontName="Liberation Sans" fontSize="7.5" hTextAlign="Right" vTextAlign="Middle" markup="none" blankWhenNull="true">
+            <expression><![CDATA[$P{P_FECHA_IMPRESION} != null && !$P{P_FECHA_IMPRESION}.isBlank() ? "Impreso: " + $P{P_FECHA_IMPRESION} : null]]></expression>
+        </element>
+    </pageFooter>
+</jasperReport>
