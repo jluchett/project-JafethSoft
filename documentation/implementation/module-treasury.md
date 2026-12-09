@@ -2,13 +2,13 @@
 
 **Responsable:** Especialista Backend Java (`backend-java`)  
 **Fecha:** 2026-12-09  
-**Rama:** `feat/wave1-e4-backend-treasury` (`E4.1` integrada en commit `9978342`; `E4.2` integrada en commit `525e9ae`; `E4.3` completada y aprobada por auditoría independiente QA `GO` en `security-findings.md` §16 con `322/322` OK en Tomcat `11.0.27` + PostgreSQL `16.3`; pendiente commit de `E4.3` y Gate final `E4.4`)  
+**Rama:** `feat/wave1-e4-backend-treasury` (`E4.1`: `9978342`; `E4.2`: `525e9ae`; `E4.3`: `6023c93`; Gate `E4.4` completado y aprobado por auditoría independiente QA `GO` en `security-findings.md` §17 con `322/322` OK en Tomcat `11.0.27` + PostgreSQL `16.3` y `187` deps `0` AGPL; pendiente commit documental `E4.4` y `merge --no-ff` a `main`)  
 **Referencias vinculantes:**
 - [decisions.md](../architecture/decisions.md) (`ADR-001`, `ADR-003`, `ADR-006`, `ADR-007`, `ADR-008`)
 - [decisions-log.md](decisions-log.md) (`DEC-IMPL-17`)
 - [wave1-openapi-contract.md](wave1-openapi-contract.md) (§1, §2, §4, §6)
 - [postgresql-target-model.md](../architecture/postgresql-target-model.md) (`caja_menor`, `control_consecutivos`)
-- [security-findings.md](../qa/security-findings.md) (`SEC-E4-01`, `SEC-E4-02`, `QA-E4-01`, `QA-E4-02`, `QA-E4-03`, `QA-E4-04`, `AUD-E3-05`)
+- [security-findings.md](../qa/security-findings.md) (§14–§17: `SEC-E4-01`, `SEC-E4-02`, `QA-E4-01`, `QA-E4-02`, `QA-E4-03`, `QA-E4-04`, `AUD-E3-05`, `DOC-E4-05`, `QA-E4-06`)
 
 ---
 
@@ -94,7 +94,7 @@ Todos los endpoints bajo `/api/v1/egresos` devuelven `Cache-Control: no-store`, 
 
 ---
 
-## 5. Cobertura de Pruebas (`E4.1` + `E4.2`)
+## 5. Cobertura de Pruebas (`E4.1`–`E4.4`)
 
 ### Verificado en `E4.1` (commit `9978342`, `mvn clean verify` aprobado por QA)
 - **Unitarias Surefire:** `EgresoDomainTest` (`47`), `JdbcEgresoRepositoryAdapterTest` (`4`).
@@ -120,16 +120,21 @@ Todos los endpoints bajo `/api/v1/egresos` devuelven `Cache-Control: no-store`, 
   1. `TC-CON-01` y `TC-CON-04`: `3` consultas provisionales sin reserva (`ultimo_numero == 0`) y cambio de consecutivo entre 2 usuarios (`numeroCambioRespectoProvisional = true`).
   2. `TC-CON-02`: **`20` solicitudes HTTP simultáneas** (`CountDownLatch`, `4` sesiones) → `20/20` `201 Created`, conjunto exacto `{1..20}`, `0` duplicados/huecos, `ultimo_numero == 20`.
   3. `TC-IMM-04`: **`8` hilos `ADMIN` concurrentes** anulando el mismo egreso → **`1` `200 OK` + `7` `409 Conflict` + `0` `500`** y `9/9` campos originales intactos en PostgreSQL.
-- **Auditoría independiente `qa-security` (`security-findings.md` §16):** dictamen **`GO — SUBTAREA E4.3 APROBADA`** (`0` hallazgos nuevos; cobertura IT de `QA-E4-06` cerrada y verificada; [regression-matrix.md](../qa/regression-matrix.md) creada).
+- **Auditoría independiente `qa-security` (`security-findings.md` §16):** dictamen **`GO — SUBTAREA E4.3 APROBADA`** (`0` hallazgos nuevos; cobertura IT de `QA-E4-06` cerrada y verificada; [regression-matrix.md](../qa/regression-matrix.md) creada; consolidada en commit `6023c93`).
+
+### Verificado en `E4.4` (Gate `E4 → E5/E7` sobre commit `6023c93`, `2026-12-09`)
+- **Re-ejecución limpia `mvn clean verify`:** **`BUILD SUCCESS` en `55.075 s`** (`280/280` Surefire en `21` suites + `42/42` Failsafe en `11` suites = **`322/322` OK** en Tomcat `11.0.27` + PostgreSQL `16.3` `jafethsoft_test`; `ModularArchitectureTest` `10/10` [`1.962 s`], `EgresoSecurityAndFlowIT` `5/5` [`3.155 s`], `EgresoConcurrencyIT` `3/3` [`2.129 s`], `CajaMenorPersistenceIT` `5/5` [`1.169 s`]).
+- **Licencias y árbol de dependencias (`dependency:tree` + `license-maven-plugin:2.6.0:add-third-party`):** **`187` artefactos, `0` AGPL, `0` `itext`/`lowagie`**, `backend/pom.xml` intacto desde `E3.1`.
+- **Auditoría consolidada independiente `qa-security` (`security-findings.md` §17):** **`0` Críticos, `0` Altos, `0` Medios abiertos**; `DOC-E4-05` cerrado y verificado formalmente; dictamen **`GO — ETAPA E4 APROBADA PARA CIERRE FORMAL`**.
 
 ---
 
 ## 6. Matriz de Trazabilidad del Módulo `treasury`
 
-| Requisito / Decisión | Implementación Real | Pruebas Asociadas | Estado (`2026-12-07`) |
+| Requisito / Decisión | Implementación Real | Pruebas Asociadas | Estado (`2026-12-09`) |
 |---|---|---|---|
-| `ADR-001`, `AUD-E3-05`: Pureza de dominio, desacoplamiento `treasury` ↔ `auth` y fronteras ArchUnit | `treasury.domain.*`, `CajaMenorEntity`, `JdbcEgresoRepositoryAdapter`, `ModularArchitectureTest` (`10` reglas) | `ModularArchitectureTest` (`10/10` OK) | **Completado y aprobado por QA (`E4.1` + `E4.2`, §15)** |
-| `ADR-007` (`TC-CON-01..04`): Consecutivo provisional sin bloqueo + asignación atómica `FOR UPDATE` (`20` hilos HTTP) | `EgresoService.consultarSiguienteNumeroProvisional`, `EgresoService.crearEgreso`, `EgresoController` | `EgresoServiceTest` (`7/7`), `EgresoControllerWebMvcTest` (`6/6`), `EgresoConcurrencyIT` (`3/3`) | **Aprobado en `E4.2` + `E4.3` (`GO` §16)** |
-| `ADR-008`, `DEC-IMPL-17` (`TC-MON-01..03`, `SEC-E4-01`): Precisión `NUMERIC(14,2)`, `HALF_UP`, letras RAE y `America/Bogota` | `NuevoEgresoData`, `EgresoService`, `EgresoResponse`, `EgresoCreadoResponse`, `EgresoPageResponse`, `JdbcEgresoRepositoryAdapter` | `EgresoDomainTest` (`47/47`), `EgresoServiceTest` (`7/7`), `CajaMenorPersistenceIT` (`5/5`), `EgresoControllerWebMvcTest` (`6/6`), `EgresoSecurityAndFlowIT` (`5/5`) | **Aprobado en `E4.1`–`E4.3` (`GO` §16)** |
-| `ADR-003`, `DEC-IMPL-17` (`TC-IMM-01..05`, `TC-RBAC-01..04`, `QA-E4-02`): RBAC 3 roles, inmutabilidad (`0` `PUT`/`PATCH`/`DELETE`), trigger `V2` y anulación concurrente solo `ADMIN` | `EgresoController`, `EgresoService.anularEgreso`, `TreasuryExceptionHandler`, `AnulacionInfo`, `JdbcEgresoRepositoryAdapter`, `V2__create_caja_menor.sql` | `EgresoDomainTest`, `JdbcEgresoRepositoryAdapterTest`, `CajaMenorPersistenceIT`, `EgresoServiceTest`, `EgresoControllerWebMvcTest`, `EgresoSecurityAndFlowIT`, `EgresoConcurrencyIT` | **Aprobado en `E4.1`–`E4.3` (`GO` §16)** |
-| `DEC-IMPL-17`, `SEC-E4-02`, `QA-E4-03`, `QA-E4-04`, `QA-E4-06`: Listado `REPEATABLE_READ`, whitelist `ORDER BY`, escape `ILIKE`, rango `[1900..9999]`, CSRF y auditoría anti-CRLF | `EgresoFiltro`, `EgresoSort`, `JdbcEgresoRepositoryAdapter`, `TreasuryAuditLogger` | `EgresoDomainTest`, `JdbcEgresoRepositoryAdapterTest`, `CajaMenorPersistenceIT`, `TreasuryAuditLoggerTest` (`2/2`), `EgresoControllerWebMvcTest`, `EgresoSecurityAndFlowIT` | **Aprobado en `E4.1`–`E4.3` (`GO` §16)** |
+| `ADR-001`, `AUD-E3-05`: Pureza de dominio, desacoplamiento `treasury` ↔ `auth` y fronteras ArchUnit | `treasury.domain.*`, `CajaMenorEntity`, `JdbcEgresoRepositoryAdapter`, `ModularArchitectureTest` (`10` reglas) | `ModularArchitectureTest` (`10/10` OK) | **Aprobado en Gate `E4` (`GO` §17)** |
+| `ADR-007` (`TC-CON-01..04`): Consecutivo provisional sin bloqueo + asignación atómica `FOR UPDATE` (`20` hilos HTTP) | `EgresoService.consultarSiguienteNumeroProvisional`, `EgresoService.crearEgreso`, `EgresoController` | `EgresoServiceTest` (`7/7`), `EgresoControllerWebMvcTest` (`6/6`), `EgresoConcurrencyIT` (`3/3`) | **Aprobado en Gate `E4` (`GO` §17)** |
+| `ADR-008`, `DEC-IMPL-17` (`TC-MON-01..03`, `SEC-E4-01`): Precisión `NUMERIC(14,2)`, `HALF_UP`, letras RAE y `America/Bogota` | `NuevoEgresoData`, `EgresoService`, `EgresoResponse`, `EgresoCreadoResponse`, `EgresoPageResponse`, `JdbcEgresoRepositoryAdapter` | `EgresoDomainTest` (`47/47`), `EgresoServiceTest` (`7/7`), `CajaMenorPersistenceIT` (`5/5`), `EgresoControllerWebMvcTest` (`6/6`), `EgresoSecurityAndFlowIT` (`5/5`) | **Aprobado en Gate `E4` (`GO` §17)** |
+| `ADR-003`, `DEC-IMPL-17` (`TC-IMM-01..05`, `TC-RBAC-01..04`, `QA-E4-02`): RBAC 3 roles, inmutabilidad (`0` `PUT`/`PATCH`/`DELETE`), trigger `V2` y anulación concurrente solo `ADMIN` | `EgresoController`, `EgresoService.anularEgreso`, `TreasuryExceptionHandler`, `AnulacionInfo`, `JdbcEgresoRepositoryAdapter`, `V2__create_caja_menor.sql` | `EgresoDomainTest`, `JdbcEgresoRepositoryAdapterTest`, `CajaMenorPersistenceIT`, `EgresoServiceTest`, `EgresoControllerWebMvcTest`, `EgresoSecurityAndFlowIT`, `EgresoConcurrencyIT` | **Aprobado en Gate `E4` (`GO` §17)** |
+| `DEC-IMPL-17`, `SEC-E4-02`, `QA-E4-03`, `QA-E4-04`, `QA-E4-06`: Listado `REPEATABLE_READ`, whitelist `ORDER BY`, escape `ILIKE`, rango `[1900..9999]`, CSRF y auditoría anti-CRLF | `EgresoFiltro`, `EgresoSort`, `JdbcEgresoRepositoryAdapter`, `TreasuryAuditLogger` | `EgresoDomainTest`, `JdbcEgresoRepositoryAdapterTest`, `CajaMenorPersistenceIT`, `TreasuryAuditLoggerTest` (`2/2`), `EgresoControllerWebMvcTest`, `EgresoSecurityAndFlowIT` | **Aprobado en Gate `E4` (`GO` §17)** |

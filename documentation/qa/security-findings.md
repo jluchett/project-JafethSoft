@@ -1,14 +1,14 @@
 # Registro Independiente de Hallazgos de Seguridad y QA — JafethSoft Web
 
 **Responsable independiente:** Especialista de QA y Seguridad (`qa-security`)  
-**Última actualización:** 2026-12-04  
-**Etapa actual:** Ola 1 (Piloto) — **Etapa `E3` / Gate `E3 → E4/E6` (`E3.4`) — Dictamen Independiente `GO — ETAPA E3 APROBADA PARA CIERRE FORMAL`** (`feat/wave1-e3-backend-auth`, `E3.1`–`E3.3` commiteadas hasta `b21208e` + `E3.4.1`–`E3.4.3` verificadas `GO` con `239/239` OK + cierre documental `E3.4.4`; `main` intacta en `785118f`, sin commits de cierre `E3.4` ni merge aún) *(secciones históricas de `E1`, `E2.1`–`E2.4` y `E3.1`–`E3.3` preservadas intactas en §1–§12)*
-**Ramas auditadas:** `feat/wave1-e1-db-env` (`E1`), `feat/wave1-e2-backend-shared` (`E2.1`–`E2.4`), `feat/wave1-e3-backend-auth` (`E3.1`, `E3.2`, `E3.3`, `E3.4`)
+**Última actualización:** 2026-12-09  
+**Etapa actual:** Ola 1 (Piloto) — **Etapa `E4` / Gate `E4 → E5/E7` (`E4.4`) — Dictamen Independiente `GO — ETAPA E4 APROBADA PARA CIERRE FORMAL`** (`feat/wave1-e4-backend-treasury`, `E4.1` `9978342`, `E4.2` `525e9ae`, `E4.3` `6023c93` + auditoría consolidada `E4.4` verificada `GO` en **§17** con `322/322` OK en Tomcat `11.0.27` + PostgreSQL `16.3` y `187` deps `0` AGPL; `main` intacta en `37fedb6`, pendiente commit documental `E4.4` y `merge --no-ff` a `main`) *(secciones históricas de `E1`, `E2.1`–`E2.4`, `E3.1`–`E3.4` y `E4.1`–`E4.3` preservadas intactas en §1–§16)*
+**Ramas auditadas:** `feat/wave1-e1-db-env` (`E1`), `feat/wave1-e2-backend-shared` (`E2.1`–`E2.4`), `feat/wave1-e3-backend-auth` (`E3.1`–`E3.4`), `feat/wave1-e4-backend-treasury` (`E4.1`, `E4.2`, `E4.3`, `E4.4`)
 **Referencias vinculantes:**
-- [test-plan.md](test-plan.md) (`TC-DB-01..06`, `TC-CON-01..03`, `TC-MON-01/03`, `TC-NTW-01..04`, `TC-AUTH-01..05`, `TC-SEC-02/03/05/06/07/08`, §5 Criterios de Bloqueo)
+- [test-plan.md](test-plan.md) (`TC-DB-01..06`, `TC-CON-01..04`, `TC-MON-01..03`, `TC-NTW-01..04`, `TC-AUTH-01..05`, `TC-RBAC-01..04`, `TC-IMM-01..05`, `TC-SEC-01..08`, §5 Criterios de Bloqueo) y [regression-matrix.md](regression-matrix.md)
 - [postgresql-target-model.md](../architecture/postgresql-target-model.md)
-- [decisions.md](../architecture/decisions.md) (`ADR-001` a `ADR-011`) y [decisions-log.md](../implementation/decisions-log.md) (`DEC-IMPL-01` a `DEC-IMPL-16`)
-- [module-auth.md](../implementation/module-auth.md) y [wave1-openapi-contract.md](../implementation/wave1-openapi-contract.md)
+- [decisions.md](../architecture/decisions.md) (`ADR-001` a `ADR-011`) y [decisions-log.md](../implementation/decisions-log.md) (`DEC-IMPL-01` a `DEC-IMPL-17`)
+- [module-auth.md](../implementation/module-auth.md), [module-treasury.md](../implementation/module-treasury.md) y [wave1-openapi-contract.md](../implementation/wave1-openapi-contract.md)
 - [local-setup.md](../operations/local-setup.md)
 
 ---
@@ -829,7 +829,7 @@
 - **Artefacto afectado:** [module-treasury.md](../implementation/module-treasury.md)
 - **Causa:** Redactado antes de la corrida `mvn clean verify` fuera de sandbox.
 - **Remediación aplicada:** Actualizadas cabecera, §5 y §6 de [module-treasury.md](../implementation/module-treasury.md) al consolidar el cierre documental de `E4.2` reflejando `314/314` OK (`EgresoControllerWebMvcTest` `6/6` ejecutada y verificada) y dictamen `GO` §15.
-- **Estado:** **Remediado en cierre documental `E4.2`** *(verificación formal en auditoría `E4.3`/`E4.4`)*.
+- **Estado:** **CERRADO Y VERIFICADO EN `E4.4`** *(ver §17.2)*.
 
 #### `QA-E4-06` — Ajustes menores en validación `@Size` cruda vs `strip()` y redacción de `TreasuryExceptionHandler` (`409`)
 - **Severidad:** **Baja** *(Cosmético / Precisión — sin impacto de seguridad)*
@@ -837,7 +837,7 @@
 - **Artefactos afectados:** [CrearEgresoRequest.java](../../backend/src/main/java/com/jafethsoft/treasury/web/dto/CrearEgresoRequest.java#L18), [L29](../../backend/src/main/java/com/jafethsoft/treasury/web/dto/CrearEgresoRequest.java#L29); [AnularEgresoRequest.java](../../backend/src/main/java/com/jafethsoft/treasury/web/dto/AnularEgresoRequest.java#L12); [TreasuryExceptionHandler.java](../../backend/src/main/java/com/jafethsoft/treasury/web/TreasuryExceptionHandler.java#L50)
 - **Causa:** `@Size(max = 255/500)` valida antes de `strip()` (ligeramente más restrictivo ante espacios extremos en longitud exacta `255`/`500`) y el texto de `TreasuryExceptionHandler:50` menciona `"El egreso..."` aunque también cubre `POST /api/v1/egresos` sobre `control_consecutivos`.
 - **Seguimiento:** En `E4.3` cubrir en IT real sin mocks el rechazo `400` de `"  1234  "` en `POST /api/v1/egresos/{numero}/anular` y la expulsión `401` de usuario `activo = false` sobre `/api/v1/egresos`; generalización opcional del mensaje en `E4.4`.
-- **Estado:** **Abierto (Baja, no bloqueante — seguimiento `E4.3`/`E4.4`)**.
+- **Estado:** **Cobertura IT cerrada y verificada en `E4.3` (§16.2); sub-ítems cosméticos opcionales aceptados en backlog (§17.3)** *(Baja, no bloqueante)*.
 
 ---
 
@@ -895,4 +895,72 @@
 - **Balance de hallazgos en `E4.3`:** **`0` Críticos, `0` Altos, `0` Medios, `0` Bajos nuevos** *(sub-ítem de pruebas de `QA-E4-06` cerrado y verificado)*.
 - **Evidencia consolidada verificada en disco (`mvn clean verify`, `2026-12-09`, Oracle JDK `21.0.6`, Tomcat `11.0.27` + PostgreSQL `16.3` `jafethsoft_test`):** **`322/322` OK** (`280/280` Surefire + `42/42` Failsafe; `0` fallos, `0` errores, `0` omitidos).
 - **Dictamen Formal Independiente (`qa-security`):** **`GO — SUBTAREA E4.3 APROBADA`**.
-- **Siguiente paso habilitado:** Consolidar documentación y commit de `E4.3` (previa autorización expresa) y avanzar hacia **`E4.4`** (Gate final `E4 → E5/E7`).
+- **Siguiente paso habilitado:** Commit de `E4.3` consolidado (`6023c93`) y Gate final **`E4.4`** ejecutado en **§17**.
+
+---
+
+## 17. Dictamen Final Consolidado de Salida — Gate `E4` → `E5 / E7` (Subtarea `E4.4`)
+
+**Fecha de auditoría independiente y dictamen consolidado:** `2026-12-09`  
+**Rama auditada:** `feat/wave1-e4-backend-treasury` (`E4.1`: `9978342`; `E4.2`: `525e9ae`; `E4.3`: `6023c93` + cierre documental `E4.4`)  
+**Rama base verificada:** `main` intacta en `37fedb6`  
+**Evidencia consolidada fresca sobre commit `6023c93`:** Ejecución limpia `mvn clean verify` (`2026-12-09`, `BUILD SUCCESS` en `55.075 s`, Oracle JDK `21.0.6`, `UTF-8`, `America/Bogota`, Spring Boot `4.1.3`, Spring Security `7.1.3`, Apache Tomcat `11.0.27`, Hibernate `7.4.15.Final`, Flyway `12.4.0`, PostgreSQL `16.3` `jafethsoft_test`), auditoría fresca de licencias `THIRD-PARTY.txt` + `dependency-tree.txt` (`187` artefactos, `0` AGPL) e inspección independiente en modo solo lectura de `qa-security` (`0` archivos modificados por QA).
+
+### 17.1 Matriz Consolidada de Verificación — Criterios del Gate `E4` → `E5 / E7` (`test-plan.md` §5.2)
+
+| # | Criterio de Salida (`ADR-001`, `ADR-003`, `ADR-007`, `ADR-008`, `DEC-IMPL-17`, `test-plan.md` §5.2) | Alcance Verificado | Resultado Independiente | Evidencia Verificada en Disco |
+|---|---|---|---|---|
+| 1 | **`mvn clean verify` fresco 100 % verde sobre `6023c93` (Surefire + Failsafe)** | Ejecución limpia en JDK `21.0.6` (`UTF-8`, `America/Bogota`) contra Tomcat `11.0.27` + PostgreSQL `16.3` (`jafethsoft_test`) | **APROBADO (`322/322`)** | `BUILD SUCCESS` (`55.075 s`). **Surefire `280/280`** (`21` suites: `ModularArchitectureTest` `10`, `EgresoDomainTest` `47`, `JdbcEgresoRepositoryAdapterTest` `4`, `EgresoServiceTest` `7`, `TreasuryAuditLoggerTest` `2`, `EgresoControllerWebMvcTest` `6`, `AuthControllerWebMvcTest` `9`, resto `auth`/`shared` `195`). **Failsafe `42/42`** (`failsafe-summary.xml`: `EgresoSecurityAndFlowIT` `5` [`3.155 s`], `EgresoConcurrencyIT` `3` [`2.129 s`], `CajaMenorPersistenceIT` `5` [`1.169 s`], + `29` ITs `auth`/`shared`). `0` fallos, `0` errores, `0` omitidos, `0` mocks en ITs, `0` `Thread.sleep`. |
+| 2 | **Matriz RBAC completa y expulsión inmediata (`TC-RBAC-01..04`, `TC-SEC-01`)** | 4 identidades (Anónimo, `02 CONTADOR`, `03 VENDEDOR`, `01 ADMINISTRADOR`) × 5 endpoints `/api/v1/egresos/**` + `must_change_password = true` + `activo = FALSE` | **APROBADO** | `EgresoControllerWebMvcTest` (`6/6`) y `EgresoSecurityAndFlowIT` (`L124-262`: `401` anónimo, `403` Contador crear/anular, `403` Vendedor anular, `403 password-change-required` en 5 endpoints + desbloqueo, `401` + `JSESSIONID=; Max-Age=0` ante `activo = FALSE` en `GET`, sesión hermana y `POST`). |
+| 3 | **Inmutabilidad estructural, trigger `V2` y anulación auditada exclusiva `ADMIN` (`TC-IMM-01..05`)** | `0` endpoints `PUT`/`PATCH`/`DELETE`, conservación `9/9` campos originales en PG, motivo `5..500` chars tras `strip()`, `404` inexistente, `409` en re-anulación secuencial y concurrente (`8` hilos) | **APROBADO** | `CajaMenorPersistenceIT` (`5/5`, trigger `SQLSTATE 23514`), `EgresoServiceTest` (`7/7`), `EgresoControllerWebMvcTest` (`6/6`), `EgresoSecurityAndFlowIT` (`L264-351`: `405` + `Allow`, `"  1234  "` sin mocks `400`, diff directo PG `9/9` columnas), `EgresoConcurrencyIT` (`L239-337`: `8` hilos `ADMIN` → `1` `200 OK` + `7` `409 Conflict` + `0` `500`). |
+| 4 | **Concurrencia HTTP real de consecutivos y mínimo `$1.000` COP (`TC-CON-01/02/04`, `TC-MON-01..03`)** | Provisional sin reserva, cambio provisional vs definitivo, `20` hilos HTTP simultáneos, `NUMERIC(14,2)` intacto vs `HALF_UP`, letras RAE, `America/Bogota` medianoche y anti-DoS `SEC-E4-01` | **APROBADO** | `EgresoConcurrencyIT` (`L124-237`: `20/20` `201 Created`, conjunto `{1..20}`, `0` duplicados/huecos, `ultimo_numero == 20`), `EgresoSecurityAndFlowIT` (`L353-551`: `1002.50 -> 1003`, `SELECT valor` escala `2`, `1e50000000` → `400`, borde `23:30-05:00` vs `00:15-05:00`, `6` `sort` whitelist). |
+| 5 | **Seguridad HTTP, SQL parametrizado, ArchUnit (`AUD-E3-05`) y contrato OpenAPI (`TC-SEC-02/03/06/07`)** | CSRF obligatorio en `POST`, `JdbcClient` parametrizado, escape `ILIKE`, `%00` → `400`, XSS literal + `nosniff`, RFC 9457 sin fugas, `Cache-Control: no-store`, `10/10` reglas ArchUnit sin `allowEmptyShould(true)` | **APROBADO (`AUD-E3-05` CERRADO)** | `ModularArchitectureTest` (`10/10` [`1.962 s`], `0` `.allowEmptyShould(true)`), `TreasuryAuditLoggerTest` (`2/2`), `EgresoControllerWebMvcTest` (`409` `CannotAcquireLockException` sin fuga SQL), `EgresoSecurityAndFlowIT` (`L553-655`). |
+| 6 | **Licencias y árbol de dependencias (`TC-SEC-08`)** | Auditoría fresca `2026-12-09` con `license-maven-plugin:2.6.0:add-third-party` y `mvn -o dependency:tree` (`backend/pom.xml` intacto desde `E3.1`) | **APROBADO (`0` AGPL)** | `backend/target/license-audit/THIRD-PARTY.txt` y `dependency-tree.txt`: **`187` artefactos**, **`0` AGPL**, **`0` `itext`/`lowagie`** (`Spring Boot 4.1.3`, `Spring Security 7.1.3`, `Hibernate 7.4.15.Final`, `Flyway 12.4.0`, `PG JDBC 42.7.14`, `JasperReports 7.1.1` + `OpenPDF 3.0.5.jaspersoft.1` [`MPL-2.0 OR LGPL-2.1+`], `bcprov-jdk18on:1.87` MIT-equivalente, `ArchUnit 1.5.1`, `PDFBox 3.0.8`). |
+| 7 | **Integridad de alcance, secretos, legado y documentación transversal** | `46` archivos en `37fedb6..6023c93` estrictamente en `backend/` y `documentation/`; `0` secretos; `module-treasury.md` (`DOC-E4-05`), `regression-matrix.md`, `test-plan.md`, `security-findings.md` | **APROBADO (`DOC-E4-05` CERRADO)** | `0` cambios en `pom.xml`, `database/`, `legacy-vbnet/`, `frontend/`, `reports/`; `0` secretos en `backend/src/main/**`; SHA-256 `legacy-vbnet/jafeth.mdb` = `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`; `DOC-E4-05` verificado cerrado en `module-treasury.md`. |
+
+---
+
+### 17.2 Bitácora Consolidada de Hallazgos Cerrados en Etapa `E4` (`8` Ítems + Cobertura IT `QA-E4-06`)
+
+| ID | Severidad Original | Subtarea de Detección / Cierre | Evidencia Verificada en Código / Documentación | Prueba y Validación Independiente | Estado Final |
+|---|---|---|---|---|---|
+| **`QA-E4-01`** *(preexistente `E3`)* | **Alta** *(build CI)* | `E4.1` R1 → `E4.1` R2 (`9978342`) | [AuthControllerWebMvcTest.java](../../backend/src/test/java/com/jafethsoft/auth/web/AuthControllerWebMvcTest.java#L83-L87), [L440-L447](../../backend/src/test/java/com/jafethsoft/auth/web/AuthControllerWebMvcTest.java#L440-L447): `FixedClockTestConfig` (`Clock.fixed`) + `SESSION_LAST_ACCESSED_AT_ATTR` coherente; `0` cambios en `auth/src/main/**`. | `AuthControllerWebMvcTest` **`9/9` OK**; `mvn clean verify` `322/322` OK (§14.4). | **CERRADO Y VERIFICADO** |
+| **`SEC-E4-01`** | **Media** *(Alta en `E4.2`)* | `E4.1` R1 → `E4.1` R2 (`9978342`) | [NuevoEgresoData.java](../../backend/src/main/java/com/jafethsoft/treasury/domain/NuevoEgresoData.java#L44-L60) y [EgresoService.java](../../backend/src/main/java/com/jafethsoft/treasury/application/EgresoService.java#L188-L204): `compareTo(MIN_VALOR)`/`compareTo(MAX_VALOR)` antes de `setScale(2, UNNECESSARY)` (anti-DoS CWE-400). | `EgresoDomainTest` (`47/47`), `EgresoServiceTest` (`7/7`), `EgresoControllerWebMvcTest` (`6/6`), `EgresoSecurityAndFlowIT` (`1e50000000` → `400`). | **CERRADO Y VERIFICADO** |
+| **`QA-E4-02`** | **Media** | `E4.1` R1 → `E4.1` R2 (`9978342`) | [AnulacionInfo.java](../../backend/src/main/java/com/jafethsoft/treasury/domain/AnulacionInfo.java#L14-L52) y [JdbcEgresoRepositoryAdapter.java](../../backend/src/main/java/com/jafethsoft/treasury/infrastructure/persistence/JdbcEgresoRepositoryAdapter.java#L266): `MIN_MOTIVO_LENGTH = 5` tras `isISOControl` y `strip()`. | `EgresoDomainTest`, `JdbcEgresoRepositoryAdapterTest`, `EgresoServiceTest`, `EgresoSecurityAndFlowIT` (`"1234"`, `"  1234  "` → `400`). | **CERRADO Y VERIFICADO** |
+| **`SEC-E4-02`** | **Media** | `E4.1` R1 → `E4.1` R2 (`9978342`) | [EgresoFiltro.java](../../backend/src/main/java/com/jafethsoft/treasury/domain/EgresoFiltro.java#L30-L43): rechazo `Character.isISOControl` (`\u0000`) antes de `strip()` y tope `255` chars. | `EgresoDomainTest`, `EgresoControllerWebMvcTest`, `EgresoSecurityAndFlowIT` (`?nombre=test%00null` → `400`, nunca `500`). | **CERRADO Y VERIFICADO** |
+| **`QA-E4-03`** | **Baja** | `E4.1` R1 → `E4.1` R2 (`9978342`) | Uso uniforme de `strip()` (`0` `.trim()` residuales en `treasury.domain` y `EgresoService`). | `EgresoDomainTest`, `JdbcEgresoRepositoryAdapterTest`, `EgresoSecurityAndFlowIT` (`\u3000`, `\u2003`). | **CERRADO Y VERIFICADO** |
+| **`QA-E4-04`** | **Baja** | `E4.1` R1 → `E4.1` R2 (`9978342`) | [EgresoFiltro.java](../../backend/src/main/java/com/jafethsoft/treasury/domain/EgresoFiltro.java#L23-L24), [L44-L53](../../backend/src/main/java/com/jafethsoft/treasury/domain/EgresoFiltro.java#L44-L53) (`[1900, 9999]`) y [JdbcEgresoRepositoryAdapter.java](../../backend/src/main/java/com/jafethsoft/treasury/infrastructure/persistence/JdbcEgresoRepositoryAdapter.java#L278-L290) (`computeTotalPages` sin overflow). | `EgresoDomainTest`, `JdbcEgresoRepositoryAdapterTest` (`4/4`), `EgresoSecurityAndFlowIT` (`1899`/`10000` → `400`). | **CERRADO Y VERIFICADO** |
+| **`AUD-E3-05`** *(heredado `E3`)* | **Baja** | `E3.4` → **`E4.2` (`525e9ae`)** | [ModularArchitectureTest.java](../../backend/src/test/java/com/jafethsoft/architecture/ModularArchitectureTest.java): `10` reglas activas (`shared`, `..domain..`, `..application..`, `..web..`, `auth` ↛ `treasury`/`reporting`, `treasury` ↛ `auth.infrastructure`/`auth.web`, `treasury.domain` ↛ `auth`, `@RestController`, `@Autowired`, ciclos) con `0` `.allowEmptyShould(true)`. | `ModularArchitectureTest`: **`10/10` OK** (`1.962 s` en corrida fresca `6023c93`). | **CERRADO Y VERIFICADO** |
+| **`DOC-E4-05`** | **Baja** *(Doc)* | `E4.2` → **Verificado `E4.4`** | [module-treasury.md](../implementation/module-treasury.md#L5), [L103-L140](../implementation/module-treasury.md#L103-L140): sincronizado con corridas reales `E4.2` (`314/314`), `E4.3` (`322/322`) y `E4.4` (`322/322`), `EgresoControllerWebMvcTest` (`6/6`), `EgresoSecurityAndFlowIT` (`5/5`) y `EgresoConcurrencyIT` (`3/3`). | Inspección directa en disco de `qa-security` en `E4.4` confirmando concordancia 1:1 con código y reportes. | **CERRADO Y VERIFICADO EN `E4.4`** |
+| **`QA-E4-06` (cobertura IT)** | **Baja** | `E4.2` → **`E4.3` (`6023c93`)** | [EgresoSecurityAndFlowIT.java](../../backend/src/test/java/com/jafethsoft/treasury/integration/EgresoSecurityAndFlowIT.java#L231-L261), [L294](../../backend/src/test/java/com/jafethsoft/treasury/integration/EgresoSecurityAndFlowIT.java#L294): rechazo `400` de `"  1234  "` sin mocks y expulsión inmediata `401` + `Max-Age=0` ante `activo = FALSE` en `GET`, sesión hermana y `POST`. | `EgresoSecurityAndFlowIT`: **`5/5` OK** (`3.155 s` en corrida fresca `6023c93`). *(Sub-ítems cosméticos opcionales conservados en §17.3.)* | **CERRADO (cobertura IT) — cosmético en §17.3** |
+
+---
+
+### 17.3 Balance Consolidado de la Etapa `E4` y Elementos Diferidos / Riesgos Aceptados (NO Cerrados)
+
+- **Balance acumulado de Etapa `E4` (`E4.1`–`E4.4`):**
+  - **Críticos abiertos:** **0**
+  - **Altos abiertos:** **0** *(1 preexistente de `E3` detectado y cerrado: `QA-E4-01`)*
+  - **Medios abiertos:** **0** *(3 detectados y cerrados: `SEC-E4-01`, `QA-E4-02`, `SEC-E4-02`)*
+  - **Bajos cerrados en `E4`:** **5** (`QA-E4-03`, `QA-E4-04`, `AUD-E3-05`, `DOC-E4-05`, más cobertura IT de `QA-E4-06`)
+- **Elementos explícitamente diferidos y riesgos aceptados (conservan estado abierto / diferido hacia su etapa destino; NO se declaran cerrados):**
+
+| ID / Concepto | Severidad / Tipo | Etapa Destino | Estado Real (Conservado) |
+|---|---|---|---|
+| **`QA-E4-06` (sub-ítems cosméticos opcionales)** — `@Size(max=255/500)` crudo antes de `strip()` y redacción `"El egreso..."` en `TreasuryExceptionHandler:50` | Baja *(cosmético)* | **Backlog** | **Aceptado sin impacto funcional ni de seguridad** *(cobertura IT ya cerrada en `E4.3`)* |
+| **`AUD-E3-03(a)`** — Esquema `security` AND compuesto en Swagger para `POST` (`auth` y `treasury`) | Baja *(cosmético OpenAPI)* | **`E6` / Backlog** | **Diferido** *(contrato autoritativo es `wave1-openapi-contract.md`; runtime exige cookie + CSRF obligatoriamente; sub-ítem `(c)` `@Content ProblemDetail` cumplido en `treasury`)* |
+| **`QA-E2-04`** — Reglas gramaticales para sufijos monetarios alternos en `NumberToWordsService` / `PD-05` | Baja *(heredado `E2`)* | **`E5`** | **Abierto en backlog para `E5`** |
+| **`SEC-E3-10` (rate limit en `change-password`)** | Baja *(heredado `E3`)* | **`E8`** | **Diferido a `E8`** *(mitigado por sesión activa + CSRF + `Argon2id`)* |
+| **Limitación F — SCA / escaneo automatizado de CVEs en dependencias Maven** | Riesgo aceptado | **`E8`** | **Diferido a `E8`** *(versiones activas al día: Boot `4.1.3`, Security `7.1.3`, Hibernate `7.4.15.Final`, PG JDBC `42.7.14`, BC `1.87`)* |
+| **`SEC-E1-03`** (rol runtime BD sin `DELETE`/`TRUNCATE` en producción) y **sub-ítem CI Docker de `QA-E1-05`** | Baja *(heredado `E1`)* | **`E8`** | **Abiertos en seguimiento para `E8`** |
+| **`AUD-E3-04`** (redundancia menor `SpaCsrfTokenRequestHandler`/`CsrfCookieFilter`) y **`RateLimitExceededException`** sin invocación (`AUD-E3-06`) | Baja *(cosmético)* | **Backlog** | **Aceptado sin impacto de seguridad** |
+| **Sesiones HTTP y rate limiter en memoria (`ADR-010`, `DEC-IMPL-14`)** | Limitación arquitectónica Ola 1 | **Producción multi-instancia** | **Aceptada para monolito instancia única en Ola 1** *(sin Redis)* |
+| **Revocación inmediata ante cambio de rol (`perfil_id`)** | Nota preventiva | **Ola 2** *(admin usuarios)* | **Trazada para Ola 2** *(`ActiveUserSessionRegistry.revokeAllSessions` ya listo)* |
+
+---
+
+### 17.4 Dictamen Formal Consolidado de Salida — Gate `E4` → `E5 / E7`
+
+- **Dictamen Formal Consolidado (`qa-security` — Subtarea `E4.4`):** **`GO — ETAPA E4 APROBADA PARA CIERRE FORMAL`**.
+- **Alcance certificado:** Todos los criterios del Gate `E4 → E5/E7` (`test-plan.md` §5.2) han sido verificados con evidencia objetiva y reproducible sobre commit `6023c93` (`322/322` OK en Tomcat `11.0.27` + PostgreSQL `16.3`, `10/10` ArchUnit, `187` dependencias `0` AGPL, `0` secretos, SHA-256 `legacy-vbnet/jafeth.mdb` intacto, `0` hallazgos Críticos/Altos/Medios abiertos).
+- **Estado de autorización:** Listo para consolidar el commit documental final de `E4.4` en `feat/wave1-e4-backend-treasury` (sincronizando los `9` documentos de cierre: `security-findings.md` §17, `regression-matrix.md`, `test-plan.md`, `module-treasury.md`, `progress.md`, `implementation-plan.md`, `testing-strategy.md`, `wave1-openapi-contract.md` y `target-architecture.md`) y presentar al propietario para autorización expresa del `merge --no-ff` de `E4` a `main` y habilitación posterior de **`E5` (`reporting` / `recibo_egreso.jrxml`)** y **`E6`/`E7` (`frontend`)**.

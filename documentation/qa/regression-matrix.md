@@ -1,12 +1,12 @@
 # Matriz de Regresión y Equivalencia Funcional — Ola 1 (Piloto): JafethSoft Web
 
 **Responsable independiente:** Especialista de QA y Seguridad (`qa-security`)  
-**Fecha de creación / última actualización:** `2026-12-09` *(cierre de Subtarea `E4.3` en rama `feat/wave1-e4-backend-treasury`)*  
-**Estado global de Ola 1:** **`E1`–`E3` aprobadas e integradas en `main` (`37fedb6`); `E4.1` (`9978342`), `E4.2` (`525e9ae`) y `E4.3` aprobadas por QA (`322/322` OK en Tomcat `11.0.27` + PostgreSQL `16.3`); `E4.4` (Gate `E4 → E5/E7`) y Etapas `E5`–`E8` pendientes.**  
+**Fecha de creación / última actualización:** `2026-12-09` *(cierre del Gate `E4.4` sobre commit `6023c93` en rama `feat/wave1-e4-backend-treasury`)*  
+**Estado global de Ola 1:** **`E1`–`E3` aprobadas e integradas en `main` (`37fedb6`); Etapa `E4` (`E4.1` `9978342`, `E4.2` `525e9ae`, `E4.3` `6023c93`, Gate `E4.4`) COMPLETADA Y APROBADA POR QA (`GO` §17, `322/322` OK en Tomcat `11.0.27` + PostgreSQL `16.3`, `187` deps `0` AGPL; pendiente commit documental `E4.4` y `merge --no-ff` a `main`); Etapas `E5`–`E8` pendientes y NO iniciadas.**  
 **Referencias vinculantes:**
 - [legacy-vs-target-rules-matrix.md](../analysis/legacy-vs-target-rules-matrix.md) (`CMP-01` a `CMP-21`)
 - [test-plan.md](test-plan.md) (`TC-DB`, `TC-CON`, `TC-MON`, `TC-NTW`, `TC-AUTH`, `TC-RBAC`, `TC-IMM`, `TC-PDF`, `TC-UI`, `TC-SEC`)
-- [security-findings.md](security-findings.md) (§1–§16)
+- [security-findings.md](security-findings.md) (§1–§17)
 - [wave1-openapi-contract.md](../implementation/wave1-openapi-contract.md) (§1–§6)
 - [module-auth.md](../implementation/module-auth.md) y [module-treasury.md](../implementation/module-treasury.md)
 
@@ -14,7 +14,7 @@
 
 ## 1. Resumen Cuantitativo de Cobertura Ola 1 (`2026-12-09`)
 
-| Bloque de Regresión | Etapas | Casos Totales | Aprobados (`E1`–`E4.3`) | Parciales (pendiente `E5`/`E6`/`E7`/`E8`) | Pendientes | Evidencia Consolidada (`322/322` OK) |
+| Bloque de Regresión | Etapas | Casos Totales | Aprobados (`E1`–`E4`) | Parciales (pendiente `E5`/`E6`/`E7`/`E8`) | Pendientes | Evidencia Consolidada (`322/322` OK) |
 |---|---|---:|---:|---:|---:|---|
 | `TC-DB` (PostgreSQL `16.3` + Flyway `V1`/`V2`) | `E1` | 6 | 6 | 0 | 0 | `FlywaySecurityConfigTest` (`22`), `ApplicationContextAndFlywayIT` (`2`), `CajaMenorPersistenceIT` (`5`), `UsuarioPersistenceIT` (`5`) |
 | `TC-CON` (Consecutivos provisional vs atómico) | `E2`/`E4`/`E7` | 4 | 3 | 1 (`TC-CON-04` UI `E7`) | 0 | `ConsecutiveServiceTest` (`9`), `ConsecutiveServiceIT` (`5`), `EgresoServiceTest` (`7`), `EgresoConcurrencyIT` (`3`) |
@@ -28,7 +28,7 @@
 
 ---
 
-## 2. Matriz Detallada de Equivalencia Legado vs. Nuevo y Regresión (`E1`–`E4.3`)
+## 2. Matriz Detallada de Equivalencia Legado vs. Nuevo y Regresión (`E1`–`E4`)
 
 ### 2.1 Base de Datos, Migración Estructural y Reglas de Integridad (`TC-DB`)
 
@@ -82,7 +82,7 @@
 | `TC-SEC-05` | Contraseñas reversibles `+127` en `jafeth.mdb` (`CMP-09`) | `0` secretos en Git/código/YAML backend. *Revisión de bundle `dist/` y `localStorage` pendiente en `E6`/`E7`* | Auditorías `E1`–`E4` | **Parcial backend (`E1`–`E4`) — pendiente `E6`–`E8`** |
 | `TC-SEC-06` | N/A en escritorio | Headers `nosniff`/`DENY`/`no-referrer`/`no-store`, CORS *fail-closed*, Actuator `health` sin detalles, Swagger `false` en `prod` | `AuthSecurityYamlConfigTest` (`8`), `SecurityConfigCorsValidationTest` (`6`), `AuthFlowSecurityIT`, `EgresoSecurityAndFlowIT` | **Aprobado (`E3`, `E4`)** |
 | `TC-SEC-07` | Excepciones OLE DB / WinForms sin control | RFC 9457 (`application/problem+json`) sin stack traces ni SQL en `400`/`401`/`403`/`404`/`405`/`409`/`429` (`0` `500` indebidos) | `GlobalExceptionHandlerTest` (`12`), `AuthControllerWebMvcTest`, `EgresoControllerWebMvcTest`, `EgresoSecurityAndFlowIT` (`L635-655`) | **Aprobado (`E2`–`E4`)** |
-| `TC-SEC-08` | Dependencia propietaria Crystal Reports / COM | `THIRD-PARTY.txt` (`187` artefactos, `0` AGPL, `0` `itext`/`lowagie`); `pom.xml` intacto en `E4`. *Revalidación con JasperReports/frontend y SCA CVEs en `E4.4`/`E5`/`E8`* | Auditoría `E3.4.2` (`pom.xml` sin cambios en `E4`) | **Parcial (`E3`–`E4`) — revalidar en `E4.4`/`E5`/`E8`** |
+| `TC-SEC-08` | Dependencia propietaria Crystal Reports / COM | Auditoría fresca `E4.4` (`2026-12-09`, commit `6023c93`): `THIRD-PARTY.txt` y `dependency-tree.txt` (`187` artefactos, `0` AGPL, `0` `itext`/`lowagie`); `pom.xml` intacto desde `E3.1`. *Revalidación con reportes/frontend y SCA CVEs en `E5`/`E8`* | Auditoría `E4.4` (`2026-12-09`, `GO` §17) | **Aprobado `E1`–`E4` — revalidar en `E5`/`E8`** |
 
 ### 2.5 Reportes PDF e Interfaz Web Pendientes de Olas Posteriores de Ola 1 (`E5`–`E8`)
 
@@ -95,5 +95,5 @@
 
 ## 3. Verificación Permanente de Integridad del Sistema Legado
 
-- **Directorio `legacy-vbnet/`:** `0` modificaciones en todas las etapas (`E0`–`E4.3`).
+- **Directorio `legacy-vbnet/`:** `0` modificaciones en todas las etapas (`E0`–`E4.4`).
 - **SHA-256 verificado de `legacy-vbnet/jafeth.mdb`:** `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B` *(idéntico a la línea base de Fase 1)*.

@@ -1,8 +1,8 @@
 # Propuesta de Arquitectura Destino — Modernización JafethSoft (VB.NET → Java Web)
 
 **Autor:** Arquitecto Principal (`migration-architect`)  
-**Fecha de actualización:** 2026-12-04 *(Gate `E0`–`E2` cerrados e integrados en `main`; Etapa `E3` `auth` completada y aprobada por auditoría independiente QA `GO` §13 — `DEC-IMPL-14..16`)*
-**Estado:** **ARQUITECTURA EN EJECUCIÓN SUPERVISADA (`E0`–`E2` EN `main` `785118f`; `E3` COMPLETADA Y APROBADA POR QA `GO` §13, PENDIENTE COMMITS FINALES `E3.4` Y MERGE; `E4` Y `E6` AÚN NO INICIADAS)**
+**Fecha de actualización:** 2026-12-09 *(Etapas `E0`–`E3` cerradas e integradas en `main` `37fedb6`; Etapa `E4` `treasury` completada y aprobada por auditoría independiente QA `GO` §17 — `DEC-IMPL-17`)*
+**Estado:** **ARQUITECTURA EN EJECUCIÓN SUPERVISADA (`E0`–`E3` EN `main` `37fedb6`; `E4` COMPLETADA Y APROBADA POR QA `GO` §17 EN `feat/wave1-e4-backend-treasury` [`322/322` OK], PENDIENTE COMMIT `E4.4` Y MERGE A `main`; `E5`–`E8` AÚN NO INICIADAS)**
 
 > **Nota sobre versiones y licencias (Gate `E0` cerrado / `DEC-IMPL-13` aprobado `2026-12-02`):** Stack aprobado: `Java 21.0.6 LTS`, **`Spring Boot 4.1.x` (`4.1.3`)** (`ADR-011`, `DEC-GATE-01: Opción B`), `Maven 3.9.9`, `React 19 + Vite + TypeScript + Bootstrap 5.3`, `PostgreSQL 16.3 + Flyway 12.x` (gestionada por BOM de Spring Boot `4.1.3`, `v12.4.0`, Apache 2.0; `database/migrations/` como fuente única, `DEC-GATE-04: Opción A`), **`JasperReports 7.1.1 + jasperreports-openpdf:7.1.1`** (OpenPDF 3.x `MPL-2.0 OR LGPL-2.1+`, 0 AGPL, `DEC-GATE-02: Opción A`) y sesión HTTP `HttpOnly + Secure + SameSite=Lax` + CSRF + `Argon2id` (`ADR-010`, `DEC-GATE-03: Opción A`). Ver detalle en [phase-2-technical-gate.md](../implementation/phase-2-technical-gate.md).
 
