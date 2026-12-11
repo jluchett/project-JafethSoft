@@ -128,7 +128,7 @@
     </dependencies>
 
     <build>
-        <!-- Fuente unica de migraciones Flyway (DEC-GATE-04: Opcion A) -->
+        <!-- Fuente unica de migraciones Flyway (DEC-GATE-04: Opcion A) y reportes/fuentes (DEC-IMPL-18) -->
         <resources>
             <resource>
                 <directory>src/main/resources</directory>
@@ -138,6 +138,29 @@
                 <targetPath>db/migration</targetPath>
                 <includes>
                     <include>*.sql</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>${project.basedir}/../reports/templates</directory>
+                <targetPath>reports/templates</targetPath>
+                <includes>
+                    <include>*.jrxml</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>${project.basedir}/../reports/fonts</directory>
+                <includes>
+                    <include>jasperreports_extension.properties</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>${project.basedir}/../reports/fonts</directory>
+                <targetPath>fonts</targetPath>
+                <includes>
+                    <include>fonts.xml</include>
+                    <include>liberation/*.ttf</include>
+                    <include>LICENSE*.txt</include>
+                    <include>COPYING*.txt</include>
                 </includes>
             </resource>
         </resources>

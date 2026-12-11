@@ -90,6 +90,34 @@ class ModularArchitectureTest {
                     .because("El dominio puro de treasury no puede depender del modulo auth (ADR-001, AUD-E3-05).");
 
     @ArchTest
+    static final ArchRule treasuryShouldNotDependOnReporting =
+            noClasses()
+                    .that().resideInAPackage("com.jafethsoft.treasury..")
+                    .should().dependOnClassesThat().resideInAPackage("com.jafethsoft.reporting..")
+                    .because("El modulo treasury no puede depender de reporting (flujo unidireccional ADR-001).");
+
+    @ArchTest
+    static final ArchRule reportingShouldNotDependOnAuthOrTreasuryInfrastructureOrWeb =
+            noClasses()
+                    .that().resideInAPackage("com.jafethsoft.reporting..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.jafethsoft.auth.infrastructure..",
+                            "com.jafethsoft.auth.web..",
+                            "com.jafethsoft.treasury.infrastructure..",
+                            "com.jafethsoft.treasury.web..")
+                    .because("El modulo reporting no puede acoplarse a infraestructura ni web de auth o treasury (ADR-001).");
+
+    @ArchTest
+    static final ArchRule reportingDomainShouldNotDependOnOtherFeatureModulesOrJasper =
+            noClasses()
+                    .that().resideInAPackage("com.jafethsoft.reporting.domain..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.jafethsoft.auth..",
+                            "com.jafethsoft.treasury..",
+                            "net.sf.jasperreports..")
+                    .because("El dominio puro de reporting debe permanecer libre de dependencias externas y de otros modulos (ADR-001).");
+
+    @ArchTest
     static final ArchRule restControllersShouldNotExposeJpaEntities =
             methods()
                     .that().areDeclaredInClassesThat().areAnnotatedWith(RestController.class)

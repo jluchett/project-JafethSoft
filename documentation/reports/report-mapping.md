@@ -5,7 +5,7 @@
 **Fase / Subtarea:** Gate Técnico de Fase 2 — Subtarea `E0.5` (Diseño y Especificación Previa al Código)  
 **Alcance principal (Ola 1 — Piloto):** Reconstrucción manual de `rpt_egreso.rpt` → `reports/templates/recibo_egreso.jrxml`  
 **Alcance de continuidad (Ola 3):** Lineamientos compartidos para `rpt_factura.rpt` → `reports/templates/cuenta_cobro.jrxml` *(excluyendo `rpt_factura_cont.rpt`, archivado como referencia histórica)*  
-**Estado:** **ESPECIFICACIÓN TÉCNICA APROBADA (CIERRE GATE `E0` — `DEC-GATE-02: Opción A` `JasperReports 7.1.1 + jasperreports-openpdf:7.1.1`) — SIN CÓDIGO JAVA, SQL NI ARCHIVOS `.jrxml` GENERADOS**
+**Estado:** **ETAPA `E5` (`E5.1`–`E5.3`) COMPLETADA Y APROBADA POR AUDITORÍA INDEPENDIENTE QA (`GO` §20, `2026-12-10`, rama `feat/wave1-e5-backend-reporting`, `345/345` OK en Tomcat `11.0.27` + PG `16.3`, `187` deps `0` AGPL) — Plantilla técnica `reports/templates/recibo_egreso.jrxml` + Font Extensions oficiales (`Liberation Sans` v2.1.5 SIL OFL 1.1 + `Liberation Sans Narrow` v1.07.6 GPL-2.0 con Font Exception) + servicio `ReciboEgresoPdfService` + endpoint `GET /api/v1/egresos/{numero}/pdf` certificados E2E (`TC-PDF-01..04`). Cierre estético final (`TC-PDF-05` / logo y papel `PD-03`) trazado para `E8`.**
 
 > **Principio rector (Invariante):** No existe conversión automática fiel de Crystal Reports (`.rpt`) a JasperReports (`.jrxml`). Ambos motores poseen modelos de bandas, unidades de medida, evaluación de expresiones y paginación incompatibles. Toda plantilla `.jrxml` será reconstruida manualmente, probada contra casos borde y validada visual y aritméticamente antes de sustituir cualquier reporte oficial.
 
@@ -44,7 +44,7 @@ En el inventario de `legacy-vbnet/` (`crystal-reports-inventory.md`), se verific
 | Fuente original en `.rpt` | Uso en `rpt_egreso.rpt` / Ola 3 | Font Extension recomendada | Licencia | Equivalencia métrica |
 |---|---|---|---|---|
 | **`Arial`** | Títulos, número de recibo, fecha, valor, concepto, letras (`rpt_egreso` y `rpt_factura`) | **`Liberation Sans`** (v2.00+) *(Alternativa: `Arimo` — Apache 2.0)* | **SIL OFL 1.1** | **Idéntica** (métricas diseñadas 1:1 con Arial) |
-| **`Arial Narrow`** | `PAGADO A:`, `POR CONCEPTO DE:`, `VALOR EN LETRAS:`, `APROBADO`, `FIRMA DEL BENEFICIARIO:`, `C.C. / NIT.`, nombre beneficiario (`rpt_egreso` y cabecera `rpt_factura`) | **`Liberation Sans Narrow`** (v2.00+) | **SIL OFL 1.1** | **Idéntica** (métricas diseñadas 1:1 con Arial Narrow) |
+| **`Arial Narrow`** | `PAGADO A:`, `POR CONCEPTO DE:`, `VALOR EN LETRAS:`, `APROBADO`, `FIRMA DEL BENEFICIARIO:`, `C.C. / NIT.`, nombre beneficiario (`rpt_egreso` y cabecera `rpt_factura`) | **`Liberation Sans Narrow`** (v1.07.6 oficial, repositorio `liberationfonts/liberation-sans-narrow`) | **GPL-2.0 con Font Exception** *(exime explícitamente documentos PDF incrustados; 0 AGPL)* | **Idéntica** (métricas diseñadas 1:1 con Arial Narrow) |
 | **`Calibri`** *(Ola 3)* | Campos de `rpt_factura.rpt` | **`Carlito`** | **SIL OFL 1.1** | **Idéntica** (métricas diseñadas 1:1 con Calibri) |
 | **Respaldo genérico Unicode** | Fallback seguro en pruebas o glifos extendidos | **`DejaVu Sans`** *(no usar como principal si se busca fidelidad métrica de Arial, pues es más ancha)* | Bitstream Vera / Dominio Público | Más ancha que Arial |
 

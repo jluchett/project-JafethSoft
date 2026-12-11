@@ -964,3 +964,94 @@
 - **Dictamen Formal Consolidado (`qa-security` — Subtarea `E4.4`):** **`GO — ETAPA E4 APROBADA PARA CIERRE FORMAL`**.
 - **Alcance certificado:** Todos los criterios del Gate `E4 → E5/E7` (`test-plan.md` §5.2) han sido verificados con evidencia objetiva y reproducible sobre commit `6023c93` (`322/322` OK en Tomcat `11.0.27` + PostgreSQL `16.3`, `10/10` ArchUnit, `187` dependencias `0` AGPL, `0` secretos, SHA-256 `legacy-vbnet/jafeth.mdb` intacto, `0` hallazgos Críticos/Altos/Medios abiertos).
 - **Estado de autorización:** Listo para consolidar el commit documental final de `E4.4` en `feat/wave1-e4-backend-treasury` (sincronizando los `9` documentos de cierre: `security-findings.md` §17, `regression-matrix.md`, `test-plan.md`, `module-treasury.md`, `progress.md`, `implementation-plan.md`, `testing-strategy.md`, `wave1-openapi-contract.md` y `target-architecture.md`) y presentar al propietario para autorización expresa del `merge --no-ff` de `E4` a `main` y habilitación posterior de **`E5` (`reporting` / `recibo_egreso.jrxml`)** y **`E6`/`E7` (`frontend`)**.
+
+---
+
+## 18. Auditoría Independiente QA y Seguridad — Subtarea `E5.1` (`recibo_egreso.jrxml` y Font Extensions)
+
+**Fecha:** 2026-12-09  
+**Rama:** `feat/wave1-e5-backend-reporting` (creada desde `main` `1da8bdb`)  
+**Alcance auditado:** `reports/templates/recibo_egreso.jrxml`, `reports/fonts/jasperreports_extension.properties`, `reports/fonts/fonts.xml`, `reports/fonts/liberation/*.ttf`, `reports/fonts/LICENSE-*.txt`, `reports/fonts/COPYING-GPL2.txt`, `backend/pom.xml` (`<resources>`), `backend/src/test/java/com/jafethsoft/reporting/ReciboEgresoTemplateTest.java`.
+
+### 18.1 Matriz de Verificación
+
+| # | Criterio | Estado | Evidencia |
+|---|---|---|---|
+| 1 | **Seguridad y desacoplamiento JRXML** | **CUMPLE** | 0 `<queryString>` SQL (`compiledTemplate.getQuery() == null`); 0 datos del emisor hardcodeados (`P_EMISOR_*` + `P_MOSTRAR_DATOS_EMISOR`); 18/18 `textField` con `markup="none"` y `blankWhenNull="true"`; 4/4 campos largos con `textAdjust="StretchHeight"`; 2/2 imágenes con `onErrorType="Blank"` y `usingCache="true"` en `<background>`. |
+| 2 | **Integridad antifraude en anulados** | **CUMPLE** | `<background>` (`P_MARCA_AGUA_IMAGE`), Sub-banda 1 (`DOCUMENTO ANULADO`) y Sub-banda 6 (`INFORMACIÓN DE ANULACIÓN`: `Usuario`, `Fecha`, `Hora`, `Motivo`) controlados por `Boolean.TRUE.equals($F{anulado})`, ocupando `0 pt` en `ACTIVO`. |
+| 3 | **Font Extensions y licencias (`0` AGPL)** | **CUMPLE** | `jasperreports_extension.properties` en raíz de classpath + `fonts/fonts.xml` con `Liberation Sans` v2.1.5 (**SIL OFL 1.1**) y `Liberation Sans Narrow` v1.07.6 (**GPL-2.0 con Red Hat Font Exception §1(a)** que exime documentos PDF incrustados; **0 AGPL**). `Identity-H` + `pdfEmbedded="true"` verificados con PDFBox (`100 %` fuentes `LiberationSans*` embebidas, `0` `Helvetica`). |
+| 4 | **Higiene, alcance y legado** | **CUMPLE** | `backend/pom.xml` añade únicamente `<resources>` de fuente única (`0` dependencias Maven nuevas); `0` secretos; `legacy-vbnet/jafeth.mdb` SHA-256 intacto (`3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`); `ReciboEgresoTemplateTest` (`3/3`), `ModularArchitectureTest` (`10/10`) y `StackCompatibilitySmokeTest` (`2/2`) = **`15/15` OK** (`8.485 s`). |
+
+### 18.2 Hallazgos de `E5.1` (Todos Remediados Inmediatamente)
+
+| ID | Severidad | Hallazgo | Estado |
+|---|---|---|---|
+| `QA-E5.1-01` | Baja | `<element kind="image">` en `<background>` consumía `InputStream` sin `usingCache="true"`, riesgoso si un recibo anulado superara 1 página. | **CERRADO** (`usingCache="true"` añadido en `recibo_egreso.jrxml:35`). |
+| `QA-E5.1-02` | Baja | El test `ACTIVO` enviaba `watermarkStream = null` y el test `ANULADO` no asertaba `getNumberOfPages()`. | **CERRADO** (`ReciboEgresoTemplateTest` ahora pasa `watermarkStream` no nulo en `ACTIVO` verificando supresión estricta `countImages == 0`, y aserta `getNumberOfPages() == 1` en `ANULADO`). |
+| `QA-E5.1-03` | Baja | Dirección/ciudad de prueba en `ReciboEgresoTemplateTest` coincidían con texto legacy en lugar de placeholders sintéticos. | **CERRADO** (reemplazados por `CALLE DEMO 123` y `CIUDAD DEMO`). |
+
+### 18.3 Dictamen Formal Independiente — Subtarea `E5.1`
+
+- **Dictamen (`qa-security`):** **`GO — SUBTAREA E5.1 APROBADA`** (`0` Críticos, `0` Altos, `0` Medios, `3/3` Bajos remediados y verificados con `15/15` OK).
+- **Observaciones trazadas para `E5.2`/`E5.3`:** Probar payloads con caracteres de marcado (`<b>...</b>`) confirmando `markup="none"`, logo corrupto validando `onErrorType="Blank"`, y verificación de los 8 `.ttf` en classpath; evaluar en `E5.3` ajuste visual del alto de la caja de valor COP cuando `beneficiarioNombre` crezca a múltiples líneas.
+
+---
+
+## 19. Auditoría Independiente QA y Seguridad — Subtarea `E5.2` (`ReciboEgresoPdfService`, `configuracion_empresa` y Endpoint PDF)
+
+**Fecha:** 2026-12-09  
+**Rama:** `feat/wave1-e5-backend-reporting` (sobre commit `84f995f` de `E5.1`)  
+**Alcance auditado:** `reporting.domain.*` (`6`), `reporting.application.ReciboEgresoPdfService`, `reporting.infrastructure.persistence.JdbcCompanyConfigRepository`, `reporting.infrastructure.jasper.{JasperTemplateRegistry,WatermarkImageFactory,JasperReciboEgresoRenderer}`, `reporting.web.{ReciboEgresoPdfController,ReportingExceptionHandler}`, `auth.config.SecurityConfig` (`DEC-IMPL-18`), `ModularArchitectureTest` (`13` reglas), `ReciboEgresoPdfServiceTest`, `JasperReciboEgresoRendererTest`, `ReciboEgresoPdfControllerWebMvcTest`, `CompanyConfigPersistenceIT`.
+
+### 19.1 Matriz de Verificación
+
+| # | Criterio | Estado | Evidencia |
+|---|---|---|---|
+| 1 | **Pureza de `reporting.domain` y ArchUnit** | **CUMPLE** | 6/6 tipos de `reporting.domain` 100 % Java puro (0 Spring, JPA, JasperReports, `auth`, `treasury`), copia defensiva en `PdfDocumentResult`; `ModularArchitectureTest` **`13/13` OK** (`0` `.allowEmptyShould(true)`, `0` ciclos). |
+| 2 | **RBAC 3 roles y `must_change_password`** | **CUMPLE** | `@PreAuthorize("hasAnyRole('ADMIN','ACCOUNTANT','SELLER')")` en `ReciboEgresoPdfController`; cubierto por `MustChangePasswordGuardFilter` (`403 password-change-required`); anónimo `401`; verificado en `ReciboEgresoPdfControllerWebMvcTest` (`4/4`). |
+| 3 | **Cabeceras `DEC-IMPL-18` sin debilitar `DENY`** | **CUMPLE** | `PathPatternRequestMatcher` (`GET /api/v1/egresos/{numero}/pdf`) + `DelegatingRequestMatcherHeaderWriter` emite `X-Frame-Options: SAMEORIGIN` y `CSP: default-src 'none'; frame-ancestors 'self'` exclusivamente en el endpoint PDF, preservando `X-Frame-Options: DENY` vía `NegatedRequestMatcher` en el resto de la API. |
+| 4 | **Anti-Path-Traversal, `<queryString>`, `filename` y `markup="none"`** | **CUMPLE** | `logoPath` restringido a `classpath:reports/assets/<archivo>` (`^[a-zA-Z0-9._-]+\\.(png|jpg|jpeg)$`, sin `..`); `JasperTemplateRegistry` prohíbe `<queryString>`; `filename` construido desde `Long > 0` de dominio; `16/16` `textField` con `markup="none"`. |
+| 5 | **RFC 9457 sin fuga interna** | **CUMPLE** | `ReportingExceptionHandler` (`@Order(HIGHEST_PRECEDENCE)`) responde `500 application/problem+json` con `correlationId`, `Cache-Control: no-store` y cero detalles de `JRException`/stack trace. |
+| 6 | **Integridad funcional y regresión** | **CUMPLE** | Sin `@Transactional` durante renderizado PDF, `MoneyFormatter` (`HALF_UP`), `America/Bogota` bajo JVM en `UTC`, compilación única *fail-fast*, marca de agua PNG con `Liberation Sans Bold` embebida solo en `ANULADO`; `mvn clean verify` **`340/340` OK** (`297` Surefire + `43` Failsafe en PG `16.3`, `57.552 s`), `0` nuevas deps Maven, `0` migraciones BD, SHA-256 `jafeth.mdb` intacto. |
+
+### 19.2 Hallazgos de `E5.2` (Todos Remediados Inmediatamente)
+
+| ID | Severidad | Hallazgo | Estado |
+|---|---|---|---|
+| `QA-E5.2-01` | Baja | `WatermarkImageFactory` usaba `toUpperCase()` con locale por defecto y devolvía referencia directa al `byte[]` cacheado en `getWatermarkBytes`. | **CERRADO** (`Locale.ROOT` y copia defensiva `Arrays.copyOf` aplicados y verificados). |
+| `QA-E5.2-02` | Baja | `openSafeClasspathLogo` admitía nombres sin restricción explícita de extensión de imagen. | **CERRADO** (patrón endurecido a `^[a-zA-Z0-9._-]+\\.(png|jpg|jpeg)$` case-insensitive + rechazo `..`). |
+
+### 19.3 Dictamen Formal Independiente — Subtarea `E5.2`
+
+- **Dictamen (`qa-security`):** **`GO — SUBTAREA E5.2 APROBADA`** (`0` Críticos, `0` Altos, `0` Medios; `2/2` Bajos de endurecimiento remediados y verificados).
+- **Notas trazadas para `E5.3`:** Suite E2E `ReciboEgresoPdfIT` sobre Tomcat 11 + PG `16.3` + PDFBox (3 roles, `activo=false`, `must_change_password`, CWE-436 `%XX`, `SAMEORIGIN`+`CSP` vs `DENY` en `/egresos` y `/me`, `ACTIVO` vs `ANULADO` con redondeo `HALF_UP` y textos largos, concurrencia multi-hilo, inspección visual y auditoría fresca de licencias `THIRD-PARTY.txt`). Nota para `E6`: evaluar exponer `Content-Disposition` en CORS solo si el frontend hiciera `fetch` cross-origin (en proxy *same-origin* no se requiere).
+
+---
+
+## 20. Auditoría Independiente Consolidada QA y Seguridad — Subtarea `E5.3` y Gate `E5 → E7/E8`
+
+**Fecha:** 2026-12-10  
+**Rama auditada:** `feat/wave1-e5-backend-reporting` (`E5.1`: `84f995f`, `E5.2`: `acd42a7`, `E5.3`: `ReciboEgresoPdfIT.java`)  
+**Modalidad:** Auditoría independiente `qa-security` en modo solo lectura (`0` archivos modificados por QA).
+
+### 20.1 Matriz Consolidada de Verificación (`test-plan.md` §5.2)
+
+| # | Criterio del Gate `E5 → E7/E8` | Resultado | Evidencia Verificada |
+|---|---|---|---|
+| 1 | **Cobertura E2E `TC-PDF-01..04` (`ACTIVO`/`ANULADO`, texto, visual 150 DPI, `HALF_UP`, `America/Bogota`, UTF-8 largos, fuentes, peso)** | **APROBADO** | `ReciboEgresoPdfIT` (`5/5` OK en `4.313 s`, `0` mocks, `0` `Thread.sleep`): `ACTIVO` (`1002.50` intacto en BD, `$ 1.003` `HALF_UP`, `America/Bogota` con JVM en `UTC`, `1` página, `< 150 KB`, `0` imágenes, `0` px rojos `#B91C1C` en encabezado izquierdo); `ANULADO` (franja `#B91C1C` `> 5 000` px a 150 DPI, marca de agua diagonal `> 5 000` px tintados + `countImages >= 1`, `INFORMACIÓN DE ANULACIÓN`, textos largos UTF-8, `1` página, `< 150 KB`); `100 %` fuentes `LiberationSans`/`LiberationSansNarrow` embebidas (`0` `Helvetica`). |
+| 2 | **Seguridad E2E (RBAC 3 roles, anónimo, `must_change_password` + CWE-436, `activo=false`, CSRF, `DEC-IMPL-18`, negativos/path traversal)** | **APROBADO** | CSRF `403` en `POST`; anónimo `401`; `must_change_password` `403` + `/%61pi/v1/egresos/{n}/pdf` (`400`/`403` CWE-436); 3 roles `200` (`inline`/`attachment`, `no-store`, `no-cache`, `nosniff`, `no-referrer`, `SAMEORIGIN`, `CSP: default-src 'none'; frame-ancestors 'self'`), mientras `/api/v1/egresos` y `/api/v1/auth/me` conservan `DENY` sin CSP PDF; `activo=false` → `401` + `Max-Age=0`; `0`/`-5`/`abc` (`400`), `999999` (`404`) y `..%2Fetc%2Fpasswd` (`400`/`404`) sin fuga interna. |
+| 3 | **Concurrencia multi-hilo sobre cachés de plantilla y marca de agua** | **APROBADO** | `12` hilos simultáneos (`CountDownLatch`, HikariCP `max=15`) alternando recibos `ACTIVO` y `ANULADO` entre los 3 roles → `12/12` `200 OK`, `%PDF-`, `1` página, sin contaminación cruzada ni errores. |
+| 4 | **Arquitectura modular y plantilla JRXML (`E5.1`–`E5.2`)** | **APROBADO** | `ModularArchitectureTest` **`13/13` OK** (`0` `.allowEmptyShould(true)`, `0` ciclos); `recibo_egreso.jrxml` sin `<queryString>`, `markup="none"`, `usingCache="true"` en `<background>`. |
+| 5 | **Licencias (`THIRD-PARTY.txt` + `dependency-tree.txt` + `reports/fonts/`)** | **APROBADO** | **`187` artefactos**, **`0` AGPL**, **`0` `itext`/`lowagie`** (`JasperReports 7.1.1` LGPL, `OpenPDF 3.0.5.jaspersoft.1` MPL-2.0/LGPL-2.1+, `PDFBox 3.0.8` Apache-2.0 `test`; `Liberation Sans` v2.1.5 SIL OFL 1.1; `Liberation Sans Narrow` v1.07.6 GPL-2.0 con Red Hat Font Exception §1(a)). |
+| 6 | **Ejecución global `mvn clean verify` e integridad de legado** | **APROBADO** | **`345/345` OK** (`297` Surefire + `48` Failsafe en Tomcat `11.0.27` + PostgreSQL `16.3`, `01:03 min`); `legacy-vbnet/jafeth.mdb` SHA-256 intacto (`3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`); `0` nuevas dependencias Maven, `0` migraciones BD. |
+
+### 20.2 Balance de Hallazgos y Elementos Diferidos
+
+- **Hallazgos nuevos en `E5.3`:** **`0`** (`0` Críticos, `0` Altos, `0` Medios, `0` Bajos). Los `5` Bajos detectados en `E5.1` (`QA-E5.1-01..03`) y `E5.2` (`QA-E5.2-01..02`) fueron remediados y verificados.
+- **Elementos explícitamente diferidos (NO cerrados):** `PD-03` (`TC-PDF-05`, ajuste estético final contra muestra física/logo oficial en `E8`), `QA-E2-04` (`NumberToWordsService` sufijos alternos `PD-05`, backlog `E8`/Ola 2), nota CORS `Content-Disposition` (`E6`/`E7` solo si hubiera `fetch` cross-origin), más ítems previos de `E1`–`E4` trazados hacia `E8`/Ola 2.
+
+### 20.3 Dictamen Formal Consolidado de Salida — Gate `E5 → E7/E8`
+
+- **Dictamen de Subtarea `E5.3`:** **`GO — SUBTAREA E5.3 APROBADA`**.
+- **Dictamen Final Consolidado (`qa-security`):** **`GO — ETAPA E5 APROBADA PARA CIERRE FORMAL E INTEGRACIÓN`**.
+- **Habilitación:** Listo para autorización expresa del propietario para commit de `E5.3` y `merge --no-ff` de `feat/wave1-e5-backend-reporting` a `main`, habilitando `E7` (consumo PDF desde frontend) y `E8` (verificación integral de Ola 1).

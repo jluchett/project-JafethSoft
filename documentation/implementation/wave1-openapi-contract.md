@@ -1,8 +1,8 @@
 # Contrato API REST — Ola 1 (Piloto): Autenticación y Caja Menor
 
 **Responsable:** Arquitecto Principal (`migration-architect`)  
-**Fecha:** 2026-12-09 *(sincronizado al cerrar Gate `E4.4` — `DEC-IMPL-17`, `treasury` `E4.1`–`E4.4` verificada end-to-end y aprobada por QA `GO` §17 sobre commit `6023c93`; `E3` integrada en `main` `37fedb6`)*
-**Estado:** **CONTRATO APROBADO (GATE `E0` + `auth` INTEGRADA EN `main` `37fedb6`; `treasury` `E4.1`–`E4.4` COMPLETADA Y APROBADA POR QA `GO` §17 EN `feat/wave1-e4-backend-treasury` [`322/322` OK], PENDIENTE COMMIT `E4.4` Y MERGE A `main`; `reporting` PENDIENTE DE `E5`)**
+**Fecha:** 2026-12-10 *(sincronizado al cerrar Gate `E5 → E7/E8` — `E4` integrada en `main` `1da8bdb`; `reporting` `E5.1`–`E5.3` verificada E2E y aprobada por QA `GO` §20 con `345/345` OK en Tomcat `11.0.27` + PG `16.3`)*  
+**Estado:** **CONTRATO APROBADO (GATE `E0` + `auth`/`treasury` INTEGRADAS EN `main` `1da8bdb`; `reporting` `E5.1`–`E5.3` COMPLETADA Y APROBADA POR QA `GO` §20 EN `feat/wave1-e5-backend-reporting` [`345/345` OK], PENDIENTE COMMIT `E5.3` Y MERGE A `main`)**
 **Prefijo base:** `/api/v1`  
 **Formato de datos:** `application/json` (UTF-8), fechas ISO-8601 con offset `America/Bogota` (ej. `2026-11-27T14:35:10-05:00`), PDFs en `application/pdf`, errores en `application/problem+json` (RFC 7807 / RFC 9457).
 

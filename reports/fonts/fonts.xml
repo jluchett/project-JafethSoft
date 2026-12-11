@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fontFamilies>
+    <fontFamily name="Liberation Sans">
+        <normal>fonts/liberation/LiberationSans-Regular.ttf</normal>
+        <bold>fonts/liberation/LiberationSans-Bold.ttf</bold>
+        <italic>fonts/liberation/LiberationSans-Italic.ttf</italic>
+        <boldItalic>fonts/liberation/LiberationSans-BoldItalic.ttf</boldItalic>
+        <pdfEncoding>Identity-H</pdfEncoding>
+        <pdfEmbedded>true</pdfEmbedded>
+    </fontFamily>
+    <fontFamily name="Liberation Sans Narrow">
+        <normal>fonts/liberation/LiberationSansNarrow-Regular.ttf</normal>
+        <bold>fonts/liberation/LiberationSansNarrow-Bold.ttf</bold>
+        <italic>fonts/liberation/LiberationSansNarrow-Italic.ttf</italic>
+        <boldItalic>fonts/liberation/LiberationSansNarrow-BoldItalic.ttf</boldItalic>
+        <pdfEncoding>Identity-H</pdfEncoding>
+        <pdfEmbedded>true</pdfEmbedded>
+    </fontFamily>
+</fontFamilies>
