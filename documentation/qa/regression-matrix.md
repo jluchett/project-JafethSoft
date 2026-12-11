@@ -78,22 +78,28 @@
 | `TC-SEC-01` | Control de acceso solo ocultando botones en WinForms (`CMP-05`) | Enforcement real en Spring Security (`@PreAuthorize` + `MustChangePasswordGuardFilter` + expulsión inmediata `activo = FALSE`) | `AuthFlowSecurityIT`, `EgresoSecurityAndFlowIT` | **Aprobado (`E3`, `E4`)** |
 | `TC-SEC-02` | N/A en WinForms; crítico en SPA con cookie (`ADR-010`) | CSRF `X-XSRF-TOKEN` obligatorio en todos los `POST` (`auth` y `treasury`) + defensa CWE-436 (`%XX`) | `AuthControllerWebMvcTest`, `AuthEndpointsSmokeIT`, `EgresoSecurityAndFlowIT` (`L558-590`) | **Aprobado (`E3`, `E4`)** |
 | `TC-SEC-03` | 48 sentencias SQL Injection concatenadas en VB.NET (`CMP-10`) | `JdbcClient` 100 % parametrizado, whitelist `EnumMap` `ORDER BY`, escape `ILIKE` (`\`, `%`, `_`), rechazo `%00` (`400`, nunca `500`) y sanitización anti-CRLF en logs | `JdbcEgresoRepositoryAdapterTest`, `TreasuryAuditLoggerTest`, `CajaMenorPersistenceIT`, `EgresoSecurityAndFlowIT` (`L591-611`) | **Aprobado (`E3`, `E4`)** |
-| `TC-SEC-04` | Sin sanitización de texto en UI ni reportes | Backend devuelve XSS literal con `X-Content-Type-Options: nosniff`. *Verificación React (0 `dangerouslySetInnerHTML`) y PDF (`markup="none"`) pendientes en `E5`/`E6`/`E7`* | `EgresoSecurityAndFlowIT` (`L612-619`) | **Parcial backend (`E4`) — pendiente `E5`–`E7`** |
+| `TC-SEC-04` | Sin sanitización de texto en UI ni reportes | Backend devuelve XSS literal con `X-Content-Type-Options: nosniff`; PDF con `markup="none"` en 16/16 `textField` (`JasperReciboEgresoRendererTest`). *Verificación React (0 `dangerouslySetInnerHTML`) pendiente en `E6`/`E7`* | `EgresoSecurityAndFlowIT` (`L612-619`), `JasperReciboEgresoRendererTest` | **Aprobado backend/PDF (`E4`, `E5`) — pendiente UI (`E6`/`E7`)** |
 | `TC-SEC-05` | Contraseñas reversibles `+127` en `jafeth.mdb` (`CMP-09`) | `0` secretos en Git/código/YAML backend. *Revisión de bundle `dist/` y `localStorage` pendiente en `E6`/`E7`* | Auditorías `E1`–`E4` | **Parcial backend (`E1`–`E4`) — pendiente `E6`–`E8`** |
 | `TC-SEC-06` | N/A en escritorio | Headers `nosniff`/`DENY`/`no-referrer`/`no-store`, CORS *fail-closed*, Actuator `health` sin detalles, Swagger `false` en `prod` | `AuthSecurityYamlConfigTest` (`8`), `SecurityConfigCorsValidationTest` (`6`), `AuthFlowSecurityIT`, `EgresoSecurityAndFlowIT` | **Aprobado (`E3`, `E4`)** |
 | `TC-SEC-07` | Excepciones OLE DB / WinForms sin control | RFC 9457 (`application/problem+json`) sin stack traces ni SQL en `400`/`401`/`403`/`404`/`405`/`409`/`429` (`0` `500` indebidos) | `GlobalExceptionHandlerTest` (`12`), `AuthControllerWebMvcTest`, `EgresoControllerWebMvcTest`, `EgresoSecurityAndFlowIT` (`L635-655`) | **Aprobado (`E2`–`E4`)** |
-| `TC-SEC-08` | Dependencia propietaria Crystal Reports / COM | Auditoría fresca `E4.4` (`2026-12-09`, commit `6023c93`): `THIRD-PARTY.txt` y `dependency-tree.txt` (`187` artefactos, `0` AGPL, `0` `itext`/`lowagie`); `pom.xml` intacto desde `E3.1`. *Revalidación con reportes/frontend y SCA CVEs en `E5`/`E8`* | Auditoría `E4.4` (`2026-12-09`, `GO` §17) | **Aprobado `E1`–`E4` — revalidar en `E5`/`E8`** |
+| `TC-SEC-08` | Dependencia propietaria Crystal Reports / COM | Auditoría fresca `E5.3` (`2026-12-10`): `THIRD-PARTY.txt` y `dependency-tree.txt` (`187` artefactos, `0` AGPL, `0` `itext`/`lowagie`) + fuentes oficiales `Liberation Sans` v2.1.5 (SIL OFL 1.1) y `Liberation Sans Narrow` v1.07.6 (GPL-2.0 con Font Exception §1(a)); `0` nuevas deps Maven en `E5`. *Revalidación frontend y SCA CVEs en `E8`* | Auditoría `E5.3` (`2026-12-10`, `GO` §20) | **Aprobado `E1`–`E5` — revalidar frontend/SCA en `E8`** |
 
-### 2.5 Reportes PDF e Interfaz Web Pendientes de Olas Posteriores de Ola 1 (`E5`–`E8`)
+### 2.5 Reportes PDF (`TC-PDF` — Etapa `E5`, `reporting`)
 
-| Caso | Legado VB.NET / Crystal (`CMP`) | Equivalente Modernizado Planificado | Etapa Destino | Estado (`2026-12-09`) |
+| Caso | Legado VB.NET / Crystal (`CMP`) | Equivalente Modernizado Verificado | Suite(s) Automatizada(s) | Estado (`2026-12-10`) |
 |---|---|---|---|---|
-| `TC-PDF-01..05` | `rpt_egreso.rpt` (imprimía anulados sin marca, datos emisor fijos) (`CMP-19`, `PD-03`) | `recibo_egreso.jrxml` + `GET /api/v1/egresos/{numero}/pdf` con Font Extensions, COP sin decimales, `DOCUMENTO ANULADO` + marca `ANULADO` + auditoría y verificación PDFBox | **`E5` (`reporting`) + cierre visual `PD-03` (`E8`)** | **Pendiente** |
+| `TC-PDF-01..04` | `rpt_egreso.rpt` / `frm_rpt_egreso.vb` (SQL concatenado, imprimía anulados sin marca, datos emisor fijos, fuentes Windows, `CanGrow=False`) (`CMP-19`, `ADR-004`) | `reports/templates/recibo_egreso.jrxml` (JRXML 7.1.1, `0 <queryString>`) + Font Extensions Liberation (`100 %` embebidas, `0` `Helvetica`) + `ReciboEgresoPdfService` + `GET /api/v1/egresos/{numero}/pdf`: `ACTIVO` y `ANULADO` (`DOCUMENTO ANULADO`, marca diagonal PNG en `<background>` + auditoría completa), `HALF_UP` sin mutar BD, `America/Bogota` con JVM en `UTC`, render visual 150 DPI (`PDFRenderer`), RBAC 3 roles + `must_change_password`/CWE-436 + `activo=false`, cabeceras `DEC-IMPL-18` (`SAMEORIGIN`+`CSP` solo en PDF vs `DENY` en JSON), RFC 9457 negativos y concurrencia `12` hilos | `ReciboEgresoTemplateTest` (`3`), `ReciboEgresoPdfServiceTest` (`4`), `JasperReciboEgresoRendererTest` (`3`), `ReciboEgresoPdfControllerWebMvcTest` (`4`), `CompanyConfigPersistenceIT` (`1`), `ReciboEgresoPdfIT` (`5`), `ModularArchitectureTest` (`13`) | **Aprobado (`E5.1`–`E5.3`, `GO` §20)** |
+| `TC-PDF-05` | Paridad visual fina contra impresión física / logo oficial (`PD-03`) | Plantilla parametrizable lista para ajuste fino de papel/márgenes/logo oficial sin cambios en Java | Cierre visual `PD-03` | **Pendiente de insumos `PD-03` (`E8`)** |
+
+### 2.6 Interfaz Web Pendiente de Olas Posteriores de Ola 1 (`E6`–`E8`)
+
+| Caso | Legado VB.NET (`CMP`) | Equivalente Modernizado Planificado | Etapa Destino | Estado (`2026-12-10`) |
+|---|---|---|---|---|
 | `TC-UI-01..05` | `frm_controlacceso`, `frm_esc`, `frm_cajamenor`, `frm_consultas`, `Class1.vb` (`CMP-21`) | SPA React + Vite + TypeScript + Bootstrap 5 (login, menú por rol, listado paginado, creación con provisional, detalle inmutable, modal anulación Admin, banner `DOCUMENTO ANULADO`, visor PDF, WCAG 2.2 AA) | **`E6` (Shell) y `E7` (Caja Menor)** | **Pendiente** |
 
 ---
 
 ## 3. Verificación Permanente de Integridad del Sistema Legado
 
-- **Directorio `legacy-vbnet/`:** `0` modificaciones en todas las etapas (`E0`–`E4.4`).
+- **Directorio `legacy-vbnet/`:** `0` modificaciones en todas las etapas (`E0`–`E5.3`).
 - **SHA-256 verificado de `legacy-vbnet/jafeth.mdb`:** `3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B` *(idéntico a la línea base de Fase 1)*.

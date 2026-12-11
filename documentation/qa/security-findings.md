@@ -1025,3 +1025,33 @@
 
 - **Dictamen (`qa-security`):** **`GO — SUBTAREA E5.2 APROBADA`** (`0` Críticos, `0` Altos, `0` Medios; `2/2` Bajos de endurecimiento remediados y verificados).
 - **Notas trazadas para `E5.3`:** Suite E2E `ReciboEgresoPdfIT` sobre Tomcat 11 + PG `16.3` + PDFBox (3 roles, `activo=false`, `must_change_password`, CWE-436 `%XX`, `SAMEORIGIN`+`CSP` vs `DENY` en `/egresos` y `/me`, `ACTIVO` vs `ANULADO` con redondeo `HALF_UP` y textos largos, concurrencia multi-hilo, inspección visual y auditoría fresca de licencias `THIRD-PARTY.txt`). Nota para `E6`: evaluar exponer `Content-Disposition` en CORS solo si el frontend hiciera `fetch` cross-origin (en proxy *same-origin* no se requiere).
+
+---
+
+## 20. Auditoría Independiente Consolidada QA y Seguridad — Subtarea `E5.3` y Gate `E5 → E7/E8`
+
+**Fecha:** 2026-12-10  
+**Rama auditada:** `feat/wave1-e5-backend-reporting` (`E5.1`: `84f995f`, `E5.2`: `acd42a7`, `E5.3`: `ReciboEgresoPdfIT.java`)  
+**Modalidad:** Auditoría independiente `qa-security` en modo solo lectura (`0` archivos modificados por QA).
+
+### 20.1 Matriz Consolidada de Verificación (`test-plan.md` §5.2)
+
+| # | Criterio del Gate `E5 → E7/E8` | Resultado | Evidencia Verificada |
+|---|---|---|---|
+| 1 | **Cobertura E2E `TC-PDF-01..04` (`ACTIVO`/`ANULADO`, texto, visual 150 DPI, `HALF_UP`, `America/Bogota`, UTF-8 largos, fuentes, peso)** | **APROBADO** | `ReciboEgresoPdfIT` (`5/5` OK en `4.313 s`, `0` mocks, `0` `Thread.sleep`): `ACTIVO` (`1002.50` intacto en BD, `$ 1.003` `HALF_UP`, `America/Bogota` con JVM en `UTC`, `1` página, `< 150 KB`, `0` imágenes, `0` px rojos `#B91C1C` en encabezado izquierdo); `ANULADO` (franja `#B91C1C` `> 5 000` px a 150 DPI, marca de agua diagonal `> 5 000` px tintados + `countImages >= 1`, `INFORMACIÓN DE ANULACIÓN`, textos largos UTF-8, `1` página, `< 150 KB`); `100 %` fuentes `LiberationSans`/`LiberationSansNarrow` embebidas (`0` `Helvetica`). |
+| 2 | **Seguridad E2E (RBAC 3 roles, anónimo, `must_change_password` + CWE-436, `activo=false`, CSRF, `DEC-IMPL-18`, negativos/path traversal)** | **APROBADO** | CSRF `403` en `POST`; anónimo `401`; `must_change_password` `403` + `/%61pi/v1/egresos/{n}/pdf` (`400`/`403` CWE-436); 3 roles `200` (`inline`/`attachment`, `no-store`, `no-cache`, `nosniff`, `no-referrer`, `SAMEORIGIN`, `CSP: default-src 'none'; frame-ancestors 'self'`), mientras `/api/v1/egresos` y `/api/v1/auth/me` conservan `DENY` sin CSP PDF; `activo=false` → `401` + `Max-Age=0`; `0`/`-5`/`abc` (`400`), `999999` (`404`) y `..%2Fetc%2Fpasswd` (`400`/`404`) sin fuga interna. |
+| 3 | **Concurrencia multi-hilo sobre cachés de plantilla y marca de agua** | **APROBADO** | `12` hilos simultáneos (`CountDownLatch`, HikariCP `max=15`) alternando recibos `ACTIVO` y `ANULADO` entre los 3 roles → `12/12` `200 OK`, `%PDF-`, `1` página, sin contaminación cruzada ni errores. |
+| 4 | **Arquitectura modular y plantilla JRXML (`E5.1`–`E5.2`)** | **APROBADO** | `ModularArchitectureTest` **`13/13` OK** (`0` `.allowEmptyShould(true)`, `0` ciclos); `recibo_egreso.jrxml` sin `<queryString>`, `markup="none"`, `usingCache="true"` en `<background>`. |
+| 5 | **Licencias (`THIRD-PARTY.txt` + `dependency-tree.txt` + `reports/fonts/`)** | **APROBADO** | **`187` artefactos**, **`0` AGPL**, **`0` `itext`/`lowagie`** (`JasperReports 7.1.1` LGPL, `OpenPDF 3.0.5.jaspersoft.1` MPL-2.0/LGPL-2.1+, `PDFBox 3.0.8` Apache-2.0 `test`; `Liberation Sans` v2.1.5 SIL OFL 1.1; `Liberation Sans Narrow` v1.07.6 GPL-2.0 con Red Hat Font Exception §1(a)). |
+| 6 | **Ejecución global `mvn clean verify` e integridad de legado** | **APROBADO** | **`345/345` OK** (`297` Surefire + `48` Failsafe en Tomcat `11.0.27` + PostgreSQL `16.3`, `01:03 min`); `legacy-vbnet/jafeth.mdb` SHA-256 intacto (`3DF1C372559C7ABFB89CC3F53E7044E7D4E61F9517E08872DA4F31E445147C1B`); `0` nuevas dependencias Maven, `0` migraciones BD. |
+
+### 20.2 Balance de Hallazgos y Elementos Diferidos
+
+- **Hallazgos nuevos en `E5.3`:** **`0`** (`0` Críticos, `0` Altos, `0` Medios, `0` Bajos). Los `5` Bajos detectados en `E5.1` (`QA-E5.1-01..03`) y `E5.2` (`QA-E5.2-01..02`) fueron remediados y verificados.
+- **Elementos explícitamente diferidos (NO cerrados):** `PD-03` (`TC-PDF-05`, ajuste estético final contra muestra física/logo oficial en `E8`), `QA-E2-04` (`NumberToWordsService` sufijos alternos `PD-05`, backlog `E8`/Ola 2), nota CORS `Content-Disposition` (`E6`/`E7` solo si hubiera `fetch` cross-origin), más ítems previos de `E1`–`E4` trazados hacia `E8`/Ola 2.
+
+### 20.3 Dictamen Formal Consolidado de Salida — Gate `E5 → E7/E8`
+
+- **Dictamen de Subtarea `E5.3`:** **`GO — SUBTAREA E5.3 APROBADA`**.
+- **Dictamen Final Consolidado (`qa-security`):** **`GO — ETAPA E5 APROBADA PARA CIERRE FORMAL E INTEGRACIÓN`**.
+- **Habilitación:** Listo para autorización expresa del propietario para commit de `E5.3` y `merge --no-ff` de `feat/wave1-e5-backend-reporting` a `main`, habilitando `E7` (consumo PDF desde frontend) y `E8` (verificación integral de Ola 1).

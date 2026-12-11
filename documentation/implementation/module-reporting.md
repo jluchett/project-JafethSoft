@@ -1,8 +1,8 @@
 # Documentación Técnica del Módulo `com.jafethsoft.reporting`
 
 **Responsable:** Especialista Backend Java (`backend-java`) y Especialista de Reportes (`reports-specialist`)  
-**Fecha:** 2026-12-09  
-**Rama:** `feat/wave1-e5-backend-reporting` (`E5.1`: `84f995f`; `E5.2`: implementada y verificada con `340/340` OK en Tomcat `11.0.27` + PostgreSQL `16.3`)  
+**Fecha:** 2026-12-10  
+**Rama:** `feat/wave1-e5-backend-reporting` (`E5.1`: `84f995f`; `E5.2`: `acd42a7`; `E5.3`: completada y aprobada por auditoría independiente QA `GO` §20 con `345/345` OK en Tomcat `11.0.27` + PostgreSQL `16.3` y `187` deps `0` AGPL)  
 **Referencias vinculantes:**
 - [decisions.md](../architecture/decisions.md) (`ADR-001`, `ADR-004`, `ADR-008`, `ADR-010`, `ADR-011`)
 - [decisions-log.md](decisions-log.md) (`DEC-IMPL-02`, `DEC-IMPL-09`, `DEC-IMPL-13`, `DEC-IMPL-18`)
@@ -62,4 +62,7 @@ Mediante `PathPatternRequestMatcher` (`GET /api/v1/egresos/{numero}/pdf`, inmune
   - `ReciboEgresoPdfControllerWebMvcTest` (`4/4` OK — RBAC 3 roles, `inline`/`attachment`, cabeceras `DEC-IMPL-18` `SAMEORIGIN`+`CSP` exclusivas del PDF vs `DENY` en `/csrf`, anónimo `401`, `must_change_password` `403`, errores RFC 9457 `400`/`404`/`500` sin fuga interna).
   - `ModularArchitectureTest` (`13/13` OK — `3` nuevas reglas de frontera para `reporting`).
   - `CompanyConfigPersistenceIT` (`1/1` OK — lectura real de `configuracion_empresa` en PostgreSQL `16.3` `jafethsoft_test`).
-- **Pendiente para `E5.3`:** Suite HTTP integral `ReciboEgresoPdfIT` (`TC-PDF-01..04` contra Tomcat 11 + PG `16.3` + PDFBox), inspección visual de páginas renderizadas, auditoría fresca de licencias `THIRD-PARTY.txt` y cierre formal del Gate `E5 → E7/E8`.
+- **Verificado en `E5.3` (Gate `E5 → E7/E8`, `2026-12-10` — `mvn clean verify` `BUILD SUCCESS` en `01:03 min`, Tomcat `11.0.27` + PostgreSQL `16.3` `jafethsoft_test`: `297/297` Surefire + `48/48` Failsafe = `345/345` OK):**
+  - `ReciboEgresoPdfIT` (`5/5` OK en `4.313 s`, `0` mocks, `0` `Thread.sleep`): RBAC 3 roles + `must_change_password` + CWE-436 `%61pi` + `activo=false` (`401` + `Max-Age=0`) + CSRF + cabeceras `DEC-IMPL-18` (`SAMEORIGIN`+`CSP` solo en PDF vs `DENY` en JSON); PDF `ACTIVO` (`HALF_UP` `1002.50 -> $ 1.003` sin alterar BD, `America/Bogota` con JVM en `UTC`, `100 %` fuentes Liberation embebidas, render visual 150 DPI con `PDFRenderer` sin franja roja); PDF `ANULADO` (franja roja `#B91C1C` `> 5 000` px, marca de agua diagonal `> 5 000` px tintados + XObject, auditoría completa y textos largos UTF-8); negativos/path traversal RFC 9457 sin fuga interna; concurrencia `12` hilos simultáneos (`12/12` `200 OK`).
+  - Auditoría fresca de licencias (`THIRD-PARTY.txt` + `dependency-tree.txt`): **`187` artefactos, `0` AGPL, `0` `itext`/`lowagie`**.
+  - Dictamen independiente `qa-security` ([security-findings.md](../qa/security-findings.md) §20): **`GO — ETAPA E5 APROBADA PARA CIERRE FORMAL E INTEGRACIÓN`** (`0` hallazgos abiertos; cierre estético final `PD-03` trazado para `E8`).
